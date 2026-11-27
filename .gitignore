@@ -1,0 +1,20 @@
+# SwiftPM / build output
+.build/
+build/
+*.app
+*.zip
+Package.resolved
+
+# Xcode / macOS
+.DS_Store
+xcuserdata/
+*.xcodeproj/
+DerivedData/
+.swiftpm/
+
+# Claude working files
+Claude outputs/
+
+# Local recordings
+*.mp4
+*.mov
