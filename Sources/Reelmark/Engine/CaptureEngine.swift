@@ -52,6 +52,9 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     private var isStopping = false
     private var reportedFailure = false
 
+    /// Live audio levels for the control bar's meters.
+    let levels = AudioLevelTap()
+
     /// Called on the main queue if capture stops unexpectedly (e.g. the window closed or permission was revoked).
     var onUnexpectedStop: ((Error) -> Void)?
 
@@ -194,8 +197,10 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
                 lastVideoTime = pts
             }
         case .audio:
+            levels.measure(sampleBuffer, from: .system)
             appendAudio(sampleBuffer, to: systemAudioInput)
         case .microphone:
+            levels.measure(sampleBuffer, from: .microphone)
             appendAudio(sampleBuffer, to: micInput)
         @unknown default:
             break

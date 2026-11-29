@@ -169,63 +169,6 @@ private final class BlinkingBorderView: NSView {
     }
 }
 
-// MARK: - Control bar
-
-struct ControlBarView: View {
-    @ObservedObject var recorder: RecorderController
-    @State private var pulse = false
-
-    var body: some View {
-        HStack(spacing: 12) {
-            Circle()
-                .fill(.red)
-                .frame(width: 10, height: 10)
-                .opacity(pulse ? 0.35 : 1)
-                .animation(.easeInOut(duration: 0.9).repeatForever(autoreverses: true), value: pulse)
-                .onAppear { pulse = true }
-
-            Text(recorder.elapsedText)
-                .font(.system(size: 14, weight: .medium, design: .rounded))
-                .monospacedDigit()
-                .frame(minWidth: 52, alignment: .leading)
-
-            Divider().frame(height: 18)
-
-            Button {
-                Task { await recorder.cancel() }
-            } label: {
-                Image(systemName: "trash")
-                    .font(.system(size: 13, weight: .medium))
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .foregroundStyle(.secondary)
-            .help("Discard recording")
-
-            Button {
-                Task { await recorder.stop() }
-            } label: {
-                Image(systemName: "stop.fill")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(.white)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(.red))
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .help("Stop recording")
-        }
-        .padding(.leading, 16)
-        .padding(.trailing, 8)
-        .padding(.vertical, 7)
-        .background(.regularMaterial, in: Capsule())
-        .overlay(Capsule().strokeBorder(.white.opacity(0.08), lineWidth: 1))
-        .environment(\.colorScheme, .dark)
-        .padding(6)
-    }
-}
-
 // MARK: - Preview after recording
 
 @MainActor

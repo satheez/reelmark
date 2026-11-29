@@ -5,9 +5,9 @@
 #   ./build.sh --run      build, then open the app
 #   ./build.sh --install  build, copy to /Applications, then open it
 #
-# Signing: uses SIGN_IDENTITY if set, otherwise the first "Apple Development" or
-# "Developer ID Application" certificate in your keychain, otherwise ad-hoc.
-# With ad-hoc signing macOS forgets the Screen Recording permission after every rebuild.
+# Signing: uses SIGN_IDENTITY if set, otherwise a self-made "Reelmark Local" certificate,
+# which the script creates in your login keychain the first time. This keeps the
+# Screen Recording permission across rebuilds. See the Signing section below.
 
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -42,53 +42,133 @@ rm -rf "$ICONSET"
 # so nothing in the bundle looks like it came from the internet.
 xattr -cr "$APP"
 
-# Signing identity, in order of preference:
-#   1. SIGN_IDENTITY if you set it
-#   2. A self-made "Reelmark Local" certificate (see README): free, and keeps permissions across rebuilds
-#   3. An Apple Development / Developer ID certificate
-#   4. Ad-hoc (macOS asks for Screen Recording permission again after every rebuild)
-IDENTITY="${SIGN_IDENTITY:-}"
-if [[ -z "$IDENTITY" ]] && security find-certificate -c "Reelmark Local" >/dev/null 2>&1; then
-    IDENTITY="Reelmark Local"
-fi
-if [[ -z "$IDENTITY" ]]; then
-    IDENTITY="$(security find-identity -v -p codesigning 2>/dev/null \
-        | awk -F'"' '/Apple Development|Developer ID Application/ { print $2; exit }')"
-fi
+# ---- Signing ----------------------------------------------------------------
+# macOS ties Screen Recording and Microphone permission to the app's signing identity.
+# Ad-hoc signing gives the app a new identity on every build, so macOS forgets the permission
+# (the switch in System Settings stays on, but no longer applies). A self-made certificate keeps
+# the identity stable, so permission is granted once and survives rebuilds.
+#
+# Order: SIGN_IDENTITY if set → "Reelmark Local" certificate (created automatically the first time) → ad-hoc.
+LOCAL_CERT="Reelmark Local"
+BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Resources/Info.plist)"
+
+# SHA-1 of the first code-signing identity with this name. Includes identities macOS calls
+# "not trusted": a self-made certificate never is, but it signs fine. Using the hash also avoids
+# "ambiguous identity" errors when the certificate was created twice.
+identity_hash() {
+    security find-identity -p codesigning 2>/dev/null \
+        | awk -v name="\"$1\"" 'index($0, name) { print $2; exit }'
+}
+
+create_local_cert() {
+    echo "→ Creating a local signing certificate \"$LOCAL_CERT\" (one time only)"
+    echo "  If macOS asks whether codesign may use the key, choose Always Allow."
+    local tmp
+    tmp="$(mktemp -d)"
+    cat > "$tmp/cert.cnf" <<'EOF'
+[req]
+distinguished_name = dn
+x509_extensions = ext
+prompt = no
+[dn]
+CN = Reelmark Local
+[ext]
+basicConstraints = critical, CA:false
+keyUsage = critical, digitalSignature
+extendedKeyUsage = critical, codeSigning
+EOF
+    # /usr/bin/openssl is macOS's own LibreSSL, whose .p12 files the keychain can import.
+    /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -config "$tmp/cert.cnf" \
+        -keyout "$tmp/key.pem" -out "$tmp/cert.pem" >/dev/null 2>&1 &&
+    /usr/bin/openssl pkcs12 -export -inkey "$tmp/key.pem" -in "$tmp/cert.pem" \
+        -name "$LOCAL_CERT" -out "$tmp/identity.p12" -passout pass:reelmark >/dev/null 2>&1 &&
+    security import "$tmp/identity.p12" -P reelmark -T /usr/bin/codesign >/dev/null
+    local status=$?
+    rm -rf "$tmp"
+    return $status
+}
+
+sign_with() {
+    codesign --force --options runtime --timestamp=none \
+        --entitlements Resources/Reelmark.entitlements --sign "$1" "$APP" || return 1
+    # A revoked or expired certificate still signs, but macOS then treats the app as malware.
+    # ("Not trusted" is expected for a self-made certificate and is fine.)
+    local check
+    if ! check="$(codesign --verify --strict "$APP" 2>&1)"; then
+        if grep -qE "REVOKED|EXPIRED" <<<"$check"; then
+            echo "  ⚠️  $check"
+            return 1
+        fi
+    fi
+}
 
 sign_adhoc() {
     echo "→ Signing ad-hoc"
-    echo "  (macOS will ask for Screen Recording permission again after each rebuild)"
     codesign --force --entitlements Resources/Reelmark.entitlements --sign - "$APP"
 }
 
+IDENTITY="${SIGN_IDENTITY:-}"
+LABEL="$IDENTITY"
+if [[ -z "$IDENTITY" ]]; then
+    LABEL="$LOCAL_CERT"
+    IDENTITY="$(identity_hash "$LOCAL_CERT")"
+    if [[ -z "$IDENTITY" ]]; then
+        create_local_cert || echo "  ⚠️  Couldn't create the certificate. See \"Keep permissions across rebuilds\" in the README."
+        IDENTITY="$(identity_hash "$LOCAL_CERT")"
+    fi
+fi
+
+ADHOC=0
 if [[ -n "$IDENTITY" && "$IDENTITY" != "-" ]]; then
-    echo "→ Signing with: $IDENTITY"
-    # codesign signs happily with a revoked certificate; only verification notices.
-    # macOS treats apps signed with a revoked certificate as malware, so check before installing.
-    if codesign --force --options runtime --timestamp=none \
-            --entitlements Resources/Reelmark.entitlements --sign "$IDENTITY" "$APP" \
-       && codesign --verify --strict "$APP" 2>/dev/null; then
-        :
-    else
-        echo "  ⚠️  That certificate can't be used (it may be revoked or expired)."
-        echo "     See \"Keep permissions across rebuilds\" in the README for a free fix."
+    echo "→ Signing with: $LABEL"
+    if ! sign_with "$IDENTITY"; then
+        echo "  ⚠️  That certificate can't be used."
         sign_adhoc
+        ADHOC=1
     fi
 else
     sign_adhoc
+    ADHOC=1
 fi
 
-codesign --verify --strict --verbose=1 "$APP"
+# Compare the signing identity with the previous build. If it changed, the permission macOS
+# remembers belongs to the old identity, so clear it and let macOS ask once more.
+REQUIREMENT="$(codesign -d -r- "$APP" 2>&1 | sed -n 's/^designated => //p')"
+STAMP="$BUILD_DIR/.signing-requirement"
+IDENTITY_CHANGED=0
+if [[ "$REQUIREMENT" != "$(cat "$STAMP" 2>/dev/null || true)" ]]; then
+    IDENTITY_CHANGED=1
+    printf '%s' "$REQUIREMENT" > "$STAMP"
+fi
+
+reset_permissions_if_needed() {
+    [[ $IDENTITY_CHANGED == 1 ]] || return 0
+    tccutil reset ScreenCapture "$BUNDLE_ID" >/dev/null 2>&1 || true
+    tccutil reset Microphone "$BUNDLE_ID" >/dev/null 2>&1 || true
+    if [[ $ADHOC == 1 ]]; then
+        echo "  Signed ad-hoc, so macOS will ask for Screen Recording again after every build."
+    else
+        echo "  Signing identity changed: macOS will ask for Screen Recording once more."
+        echo "  After that, rebuilds keep the permission."
+    fi
+}
+
 echo "✓ Built $APP"
+if [[ $ADHOC == 1 ]]; then
+    echo "  ⚠️  Ad-hoc signed: permissions won't survive rebuilds."
+else
+    echo "  Signed as \"$LABEL\": permissions survive rebuilds."
+fi
 
 case "${1:-}" in
     --run)
+        reset_permissions_if_needed
         open "$APP"
         ;;
     --install)
         echo "→ Installing to /Applications"
         osascript -e "quit app \"$APP_NAME\"" >/dev/null 2>&1 || true
+        reset_permissions_if_needed
         rm -rf "/Applications/$APP_NAME.app"
         ditto --noextattr "$APP" "/Applications/$APP_NAME.app"
         open "/Applications/$APP_NAME.app"

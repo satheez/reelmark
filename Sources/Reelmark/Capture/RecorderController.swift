@@ -15,6 +15,9 @@ final class RecorderController: NSObject, ObservableObject {
 
     var isRecording: Bool { state == .recording }
 
+    /// Live audio levels shown in the control bar.
+    let meters = AudioMeterModel()
+
     private var engine: CaptureEngine?
     private var startDate: Date?
     private var timer: Timer?
@@ -88,6 +91,10 @@ final class RecorderController: NSObject, ObservableObject {
         // Put the control bar and border on screen first, so the filter below can leave them out.
         targetScreen = screen
         elapsedText = "0:00"
+        meters.reset(
+            mic: Prefs.recordMicrophone ? (micAllowed ? .live : .denied) : .off,
+            system: Prefs.recordSystemAudio ? .live : .off
+        )
         showControlBar(on: screen)
         if Prefs.showAreaBorder, case .display(_, let area) = target {
             let window: RecordingBorderWindow
@@ -199,7 +206,7 @@ final class RecorderController: NSObject, ObservableObject {
     // MARK: - UI during recording
 
     private func showControlBar(on screen: NSScreen) {
-        let panel = FloatingPanel.make(ControlBarView(recorder: self))
+        let panel = FloatingPanel.make(ControlBarView(recorder: self, meters: meters))
         let visible = screen.visibleFrame
         panel.setFrameOrigin(NSPoint(x: visible.midX - panel.frame.width / 2, y: visible.minY + 20))
         panel.orderFrontRegardless()
@@ -215,8 +222,9 @@ final class RecorderController: NSObject, ObservableObject {
         border = nil
     }
 
+    /// One timer drives both the clock and the audio meters (20 updates a second).
     private func startTimer() {
-        let timer = Timer(timeInterval: 0.25, repeats: true) { [weak self] _ in
+        let timer = Timer(timeInterval: 1.0 / 20, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.tick() }
         }
         RunLoop.main.add(timer, forMode: .common)
@@ -226,9 +234,14 @@ final class RecorderController: NSObject, ObservableObject {
     private func tick() {
         guard let startDate else { return }
         let s = Int(Date().timeIntervalSince(startDate))
-        elapsedText = s >= 3600
+        let text = s >= 3600
             ? String(format: "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60)
             : String(format: "%d:%02d", s / 60, s % 60)
+        if text != elapsedText { elapsedText = text }
+
+        if let levels = engine?.levels.take() {
+            meters.push(system: levels.system, microphone: levels.microphone)
+        }
     }
 
     private func playSound(_ name: String) {

@@ -18,20 +18,24 @@ The first time it opens, Reelmark asks for **Screen Recording** permission. Afte
 
 ### Keep permissions across rebuilds
 
-macOS ties the Screen Recording permission to the app's signature. Ad-hoc signing makes a new signature on every build, so the permission stops applying, even though the switch in System Settings still looks on. A self-made signing certificate keeps the signature stable. It's free and takes a minute:
+macOS ties the Screen Recording and Microphone permissions to the app's signature. Ad-hoc signing makes a new signature on every build, so the permission stops applying, even though the switch in System Settings still looks on.
 
-1. Open **Keychain Access**, then choose **Keychain Access → Certificate Assistant → Create a Certificate…**
-2. Name: `Reelmark Local`. Identity Type: **Self Signed Root**. Certificate Type: **Code Signing**. Click **Create**.
-3. Run `bash build.sh --install`. The script finds the certificate on its own.
-4. Remove the old Reelmark entry and allow it once more (see below). After that the permission sticks.
+`build.sh` avoids this on its own. The first time it runs, it creates a self-signed certificate called `Reelmark Local` in your login keychain and signs with it from then on. If macOS asks whether `codesign` may use the key, choose **Always Allow**. When the signing identity changes (for example the first build with the new certificate), the script clears the old permission, so macOS asks once more. After that, rebuilds keep it.
 
-**If Reelmark says permission isn't given although the switch is on:**
+The end of the build output says which signature was used:
+
+- `Signed as "Reelmark Local": permissions survive rebuilds.` means everything is fine.
+- `Ad-hoc signed` means the certificate couldn't be made or used. Create it by hand: in **Keychain Access**, choose **Certificate Assistant → Create a Certificate…**, name it `Reelmark Local`, Identity Type **Self Signed Root**, Certificate Type **Code Signing**.
+
+**If Reelmark still says permission isn't given although the switch is on:**
 
 ```bash
 tccutil reset ScreenCapture dev.satheez.reelmark
 ```
 
 Then open Reelmark, click **Allow**, turn it on in System Settings, and quit and reopen Reelmark.
+
+To sign with your own Apple certificate instead (needed for notarized releases), run `SIGN_IDENTITY="Developer ID Application: …" bash build.sh`.
 
 To work on it in Xcode, open `Package.swift`. For running the app, use `build.sh` because it adds the Info.plist, icon and signature that macOS needs for permissions.
 
@@ -46,7 +50,7 @@ To work on it in Xcode, open `Package.swift`. For running the app, use `build.sh
 
 - **Area:** drag to select, drag inside to move, drag the edges or handles to resize. Press Return, double-click or click Record. Press Esc to cancel.
 - **Window:** pick a window with the macOS window picker.
-- **While recording:** a small bar at the bottom of the screen shows the time, with Stop and Discard buttons. The menu bar icon shows the time as well. Reelmark's own windows never appear in the video.
+- **While recording:** a small bar at the bottom of the screen shows the time, a live sound wave for the microphone and for system audio (a crossed-out icon means that source isn't being recorded), and Stop and Discard buttons. Discard asks for a second click so a stray click can't lose a recording. The menu bar icon shows the time as well. Reelmark's own windows never appear in the video.
 - **Afterwards:** a preview appears in the corner. Click it to open the video, drag it into another app, or use Show in Finder, Copy and Delete.
 
 ## Settings
@@ -75,9 +79,11 @@ To work on it in Xcode, open `Package.swift`. For running the app, use `build.sh
 |---|---|
 | `Engine/CaptureEngine.swift` | ScreenCaptureKit stream → AVAssetWriter (H.264/HEVC + AAC), fragmented writing |
 | `Engine/AudioMixer.swift` | Mixes the system audio and mic tracks into one after recording (video is copied, not re-encoded) |
+| `Engine/AudioLevelTap.swift` | Measures live audio levels for the control bar meters |
 | `Capture/RecorderController.swift` | Runs a recording: target selection, countdown, engine, controls, file delivery |
 | `Capture/AreaSelector.swift` | Overlay for drawing, moving and resizing the recording area |
-| `Capture/Overlays.swift` | Countdown, control bar, recording border, preview card |
+| `Capture/ControlBar.swift` | Recording control bar and live audio meters |
+| `Capture/Overlays.swift` | Countdown, recording border, preview card |
 | `Settings/` | Preferences model, encoding plan, settings window |
 | `Support/Hotkeys.swift` | Global shortcuts (Carbon `RegisterEventHotKey`, no Accessibility permission needed) |
 
