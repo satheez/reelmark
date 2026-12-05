@@ -25,6 +25,14 @@ final class RecorderController: NSObject, ObservableObject {
     private var border: NSWindow?
     private var targetScreen: NSScreen?
     private let areaSelector = AreaSelector()
+    private let cameraBubble = CameraBubble()
+    private let keystrokes = KeystrokeOverlay()
+    private var ticks = 0
+    private var filterContext: FilterContext?
+    private var isRefreshingFilter = false
+
+    /// The file being written right now, so the recordings library can leave it out until it's finished.
+    @Published private(set) var activeOutputURL: URL?
     private var pickerContinuation: CheckedContinuation<SCContentFilter?, Never>?
 
     /// What to record. Display targets are turned into a filter only after Reelmark's own
@@ -35,17 +43,35 @@ final class RecorderController: NSObject, ObservableObject {
         case window(SCContentFilter)
     }
 
+    /// What a whole-display filter leaves out, kept so the filter can be rebuilt while recording.
+    private struct FilterOptions {
+        /// Reelmark windows that belong in the video (camera bubble, keystroke overlay).
+        var keptWindowIDs: [CGWindowID]
+        var hideDesktopIcons: Bool
+        var hideNotifications: Bool
+
+        /// Finder or Notification Center is left out as a whole app, keeping only some of its windows.
+        /// Windows those apps open mid-recording are only picked up by rebuilding the filter.
+        var needsRefresh: Bool { hideDesktopIcons || hideNotifications }
+    }
+
+    private struct FilterContext {
+        let screen: NSScreen
+        let options: FilterOptions
+        var keptIDs: Set<CGWindowID>
+    }
+
     // MARK: - Entry points
 
     func recordFullScreen(on screen: NSScreen? = nil) {
-        guard state == .idle, Permissions.ensureScreenRecording() else { return }
+        guard state == .idle, Permissions.ensureScreenRecording(), DiskSpace.confirmEnoughToStart() else { return }
         state = .preparing
         let screen = screen ?? NSScreen.underMouse
         Task { await startRecording(.display(screen, area: nil), screen: screen) }
     }
 
     func recordArea() {
-        guard state == .idle, Permissions.ensureScreenRecording() else { return }
+        guard state == .idle, Permissions.ensureScreenRecording(), DiskSpace.confirmEnoughToStart() else { return }
         state = .preparing
         let initial = Prefs.rememberArea ? Prefs.lastArea : nil
         areaSelector.begin(initialGlobalRect: initial) { [weak self] selection in
@@ -57,7 +83,7 @@ final class RecorderController: NSObject, ObservableObject {
     }
 
     func recordWindow() {
-        guard state == .idle, Permissions.ensureScreenRecording() else { return }
+        guard state == .idle, Permissions.ensureScreenRecording(), DiskSpace.confirmEnoughToStart() else { return }
         state = .preparing
         Task {
             guard let filter = await pickWindow() else { state = .idle; return }
@@ -83,7 +109,18 @@ final class RecorderController: NSObject, ObservableObject {
         var micAllowed = false
         if Prefs.recordMicrophone { micAllowed = await Permissions.ensureMicrophone() }
 
+        // The camera bubble appears before the countdown, so the camera has warmed up by the
+        // first frame and there's a moment to drag it into place. Window recordings capture only
+        // that window, so the bubble couldn't appear in them.
+        var showsCamera = false
+        if Prefs.showCamera, case .display(let displayScreen, let area) = target, await Permissions.ensureCamera() {
+            let region = area.map { $0.offsetBy(dx: displayScreen.frame.minX, dy: displayScreen.frame.minY) }
+                ?? displayScreen.visibleFrame
+            showsCamera = cameraBubble.show(in: region)
+        }
+
         guard await CountdownOverlay.run(seconds: Prefs.countdown.rawValue, on: screen) else {
+            cameraBubble.hide()
             state = .idle
             return
         }
@@ -93,7 +130,8 @@ final class RecorderController: NSObject, ObservableObject {
         elapsedText = "0:00"
         meters.reset(
             mic: Prefs.recordMicrophone ? (micAllowed ? .live : .denied) : .off,
-            system: Prefs.recordSystemAudio ? .live : .off
+            // System audio is always captured so it can be switched on mid-recording; "off" starts it muted.
+            system: Prefs.recordSystemAudio ? .live : .muted
         )
         showControlBar(on: screen)
         if Prefs.showAreaBorder, case .display(_, let area) = target {
@@ -108,6 +146,14 @@ final class RecorderController: NSObject, ObservableObject {
             border = window
         }
 
+        // The keystroke overlay, like the camera, is kept in display recordings only.
+        var showsKeystrokes = false
+        if Prefs.showKeystrokes, case .display(let displayScreen, let area) = target {
+            let region = area.map { $0.offsetBy(dx: displayScreen.frame.minX, dy: displayScreen.frame.minY) }
+                ?? displayScreen.frame
+            showsKeystrokes = keystrokes.show(in: region, floorY: displayScreen.visibleFrame.minY + 84)
+        }
+
         do {
             let filter: SCContentFilter
             var sourceRect: CGRect?
@@ -116,11 +162,18 @@ final class RecorderController: NSObject, ObservableObject {
 
             switch target {
             case .display(let screen, let area):
+                let options = FilterOptions(
+                    keptWindowIDs: [showsCamera ? cameraBubble.windowID : nil,
+                                    showsKeystrokes ? keystrokes.windowID : nil].compactMap { $0 },
+                    hideDesktopIcons: Prefs.hideDesktopIcons,
+                    hideNotifications: Prefs.hideNotifications
+                )
                 let content = try await Self.shareableContent()
-                guard let displayFilter = Self.displayFilter(for: screen, in: content) else {
+                guard let built = Self.displayFilter(for: screen, in: content, options: options) else {
                     throw CaptureError.unavailable("That display isn't available. Try again.")
                 }
-                filter = displayFilter
+                filter = built.filter
+                filterContext = FilterContext(screen: screen, options: options, keptIDs: built.keptIDs)
                 scale = screen.backingScaleFactor
                 if let r = area {
                     // ScreenCaptureKit wants display points with a top-left origin.
@@ -136,17 +189,20 @@ final class RecorderController: NSObject, ObservableObject {
             }
 
             let format = Prefs.format
+            let outputURL = try FileNamer.nextURL(extension: format.fileExtension)
+            activeOutputURL = outputURL
             let request = CaptureRequest(
                 filter: filter,
                 sourceRect: sourceRect,
                 plan: EncodingPlan(sourcePoints: sourcePoints, scale: scale),
                 fileType: format.fileType,
-                outputURL: try FileNamer.nextURL(extension: format.fileExtension),
+                outputURL: outputURL,
                 showsCursor: Prefs.showCursor,
                 showsClicks: Prefs.highlightClicks,
-                captureSystemAudio: Prefs.recordSystemAudio,
+                captureSystemAudio: true,
                 captureMicrophone: micAllowed,
-                microphoneID: Prefs.microphoneID
+                microphoneID: Prefs.microphoneID,
+                systemAudioStartsMuted: meters.system == .muted
             )
             let engine = CaptureEngine(request: request)
             engine.onUnexpectedStop = { [weak self] _ in
@@ -154,15 +210,28 @@ final class RecorderController: NSObject, ObservableObject {
             }
             try await engine.start()
             self.engine = engine
+            // Apply anything clicked in the control bar while the engine was starting.
+            engine.setMuted(meters.system == .muted, .system)
+            engine.setMuted(meters.mic == .muted, .microphone)
         } catch {
             fail(error)
             return
         }
 
         playSound("Tink")
+        ticks = 0
         startDate = Date()
         state = .recording
         startTimer()
+    }
+
+    // MARK: - Mute
+
+    /// Mutes or unmutes one audio source mid-recording. A muted source is recorded as silence.
+    func toggleMute(_ source: AudioLevelTap.Source) {
+        guard state == .recording || state == .preparing else { return }
+        guard let muted = meters.toggle(source) else { return }
+        engine?.setMuted(muted, source)
     }
 
     // MARK: - Stop
@@ -174,6 +243,7 @@ final class RecorderController: NSObject, ObservableObject {
         do {
             let url = try await engine.stop()
             self.engine = nil
+            activeOutputURL = nil
             state = .idle
             playSound("Glass")
             await deliver(url)
@@ -189,6 +259,7 @@ final class RecorderController: NSObject, ObservableObject {
         tearDownRecordingUI()
         await engine.cancel()
         self.engine = nil
+        activeOutputURL = nil
         state = .idle
     }
 
@@ -220,6 +291,9 @@ final class RecorderController: NSObject, ObservableObject {
         controlBar = nil
         border?.orderOut(nil)
         border = nil
+        cameraBubble.hide()
+        keystrokes.hide()
+        filterContext = nil
     }
 
     /// One timer drives both the clock and the audio meters (20 updates a second).
@@ -242,6 +316,43 @@ final class RecorderController: NSObject, ObservableObject {
         if let levels = engine?.levels.take() {
             meters.push(system: levels.system, microphone: levels.microphone)
         }
+
+        // Every 2 seconds, let windows that Finder or Notification Center opened since the start
+        // into the video (a new Finder window, or a banner when notifications aren't hidden).
+        if ticks % 40 == 0 { refreshFilterIfNeeded() }
+
+        // Check free space every 5 seconds; stop and keep the recording before the disk fills up.
+        ticks += 1
+        if ticks % 100 == 0, state == .recording, DiskSpace.isCriticallyLow {
+            stopForLowDiskSpace()
+        }
+    }
+
+    private func refreshFilterIfNeeded() {
+        guard let context = filterContext, context.options.needsRefresh, !isRefreshingFilter,
+              state == .recording, let engine else { return }
+        isRefreshingFilter = true
+        Task {
+            defer { isRefreshingFilter = false }
+            guard let content = try? await Self.shareableContent(),
+                  let built = Self.displayFilter(for: context.screen, in: content, options: context.options),
+                  built.keptIDs != filterContext?.keptIDs,
+                  state == .recording, self.engine === engine else { return }
+            filterContext?.keptIDs = built.keptIDs
+            await engine.updateFilter(built.filter)
+        }
+    }
+
+    private func stopForLowDiskSpace() {
+        Task {
+            await stop()
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = "Recording stopped: disk almost full"
+            alert.informativeText = "Reelmark saved everything recorded so far. Free up some space before recording again."
+            NSApp.activate()
+            alert.runModal()
+        }
     }
 
     private func playSound(_ name: String) {
@@ -251,6 +362,7 @@ final class RecorderController: NSObject, ObservableObject {
 
     private func fail(_ error: Error) {
         tearDownRecordingUI()
+        activeOutputURL = nil
         state = .idle
         let alert = NSAlert()
         alert.alertStyle = .warning
@@ -267,19 +379,49 @@ final class RecorderController: NSObject, ObservableObject {
         try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
     }
 
-    /// Whole-display filter that leaves out Reelmark's own windows (control bar, border, preview).
-    private static func displayFilter(for screen: NSScreen, in content: SCShareableContent) -> SCContentFilter? {
+    /// Whole-display filter. Leaves out Reelmark's own windows (control bar, border, preview) except
+    /// the ones that belong in the video, and optionally notifications and the desktop icons.
+    ///
+    /// Apps are excluded as a whole, because that also covers windows they open later: a notification
+    /// banner is a new window, so excluding today's windows one by one would miss it. Finder and
+    /// Notification Center are excluded this way too, with the windows that should stay listed as
+    /// exceptions. Their desktop windows (icons, widgets) sit in negative window layers, below normal windows.
+    private static func displayFilter(for screen: NSScreen, in content: SCShareableContent,
+                                      options: FilterOptions) -> (filter: SCContentFilter, keptIDs: Set<CGWindowID>)? {
         guard let display = content.displays.first(where: { $0.displayID == screen.displayID }) else { return nil }
         let pid = ProcessInfo.processInfo.processIdentifier
-        let ownApp = content.applications.filter {
-            $0.processID == pid || $0.bundleIdentifier == Bundle.main.bundleIdentifier
+        func isOwn(_ app: SCRunningApplication?) -> Bool {
+            guard let app else { return false }
+            return app.processID == pid || app.bundleIdentifier == Bundle.main.bundleIdentifier
         }
-        if !ownApp.isEmpty {
-            // Excluding the app also covers windows Reelmark opens later.
-            return SCContentFilter(display: display, excludingApplications: ownApp, exceptingWindows: [])
+
+        let finder = "com.apple.finder"
+        let notificationCenter = "com.apple.notificationcenterui"   // banners, and the desktop widgets
+        var hiddenApps: Set<String> = []
+        if options.hideNotifications || options.hideDesktopIcons { hiddenApps.insert(notificationCenter) }
+        if options.hideDesktopIcons { hiddenApps.insert(finder) }
+
+        let excludedApps = content.applications.filter { isOwn($0) || hiddenApps.contains($0.bundleIdentifier) }
+        let kept = content.windows.filter { window in
+            if options.keptWindowIDs.contains(window.windowID) { return true }
+            guard let bundleID = window.owningApplication?.bundleIdentifier, hiddenApps.contains(bundleID) else {
+                return false
+            }
+            let onDesktop = window.windowLayer < 0
+            switch bundleID {
+            case finder: return !onDesktop   // Finder windows stay; the desktop icons go
+            case notificationCenter: return onDesktop ? !options.hideDesktopIcons : !options.hideNotifications
+            default: return false
+            }
         }
-        let ownWindows = content.windows.filter { $0.owningApplication?.processID == pid }
-        return SCContentFilter(display: display, excludingWindows: ownWindows)
+        let keptIDs = Set(kept.map(\.windowID))
+
+        guard excludedApps.contains(where: { isOwn($0) }) else {
+            // Reelmark isn't in the app list (unexpected): leave out its windows one by one instead.
+            let ownWindows = content.windows.filter { isOwn($0.owningApplication) && !keptIDs.contains($0.windowID) }
+            return (SCContentFilter(display: display, excludingWindows: ownWindows), keptIDs)
+        }
+        return (SCContentFilter(display: display, excludingApplications: excludedApps, exceptingWindows: kept), keptIDs)
     }
 
     private func pickWindow() async -> SCContentFilter? {

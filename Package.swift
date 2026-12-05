@@ -11,6 +11,7 @@ let package = Package(
             linkerSettings: [
                 .linkedFramework("ScreenCaptureKit"),
                 .linkedFramework("AVFoundation"),
+                .linkedFramework("AVKit"),
                 .linkedFramework("Carbon"),
                 .linkedFramework("ServiceManagement"),
             ]

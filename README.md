@@ -49,18 +49,31 @@ To work on it in Xcode, open `Package.swift`. For running the app, use `build.sh
 | Stop recording | ⌃⇧0 (or any record shortcut) |
 
 - **Area:** drag to select, drag inside to move, drag the edges or handles to resize. Press Return, double-click or click Record. Press Esc to cancel.
+  - **Aspect ratio and size:** the toolbar's ratio menu locks the area to 16:9, 4:3, 1:1 or 9:16 (remembered for next time), or picks a common size: 1920×1080, 1280×720, 1080×1080 or 1080×1920. You can also type an exact width and height in pixels and press Return. Sizes are the video's size at full resolution; an area too big for the screen is shrunk to fit, keeping its shape.
+  - **Arrow keys** move the area by a point, or by 10 with ⇧.
 - **Window:** pick a window with the macOS window picker.
-- **While recording:** a small bar at the bottom of the screen shows the time, a live sound wave for the microphone and for system audio (a crossed-out icon means that source isn't being recorded), and Stop and Discard buttons. Discard asks for a second click so a stray click can't lose a recording. The menu bar icon shows the time as well. Reelmark's own windows never appear in the video.
-- **Afterwards:** a preview appears in the corner. Click it to open the video, drag it into another app, or use Show in Finder, Copy and Delete.
+- **Quick switches:** the menu bar menu has Microphone, System Audio, Camera and Keystrokes toggles for the next recording.
+- **Camera:** turn it on to show a round video of you in full-screen and area recordings. It appears before the countdown so you can drag it into place; double-click it to change its size. Window recordings don't include it.
+- **While recording:** a small bar at the bottom of the screen shows the time, a live sound wave for the microphone and for system audio, and Stop and Discard buttons. Click the mic or speaker icon to mute or unmute that source at any point; muted parts are recorded as silence. System audio can be switched on mid-recording even if it was off at the start. The microphone can be muted and unmuted if it was on when the recording started. Discard asks for a second click so a stray click can't lose a recording. The menu bar icon shows the time as well. Reelmark's own windows never appear in the video.
+- **Afterwards:** a preview appears in the corner. Click it to open the video, drag it into another app, or use Trim, Export, Show in Finder, Copy and Delete. Trim uses the same handles as QuickTime Player and copies the video without re-encoding, so it's quick and loses no quality.
+- **Export for sharing:** the Export button (also in the library's right-click menu) saves a copy next to the original:
+  - **Smaller Copy (1080p or 720p):** an H.264 MP4 that plays everywhere, including Slack, email and browsers.
+  - **GIF:** a looping GIF at 15 fps, up to 720 pixels on the longest side, for clips under a minute (trim longer ones first).
+  The new file then gets its own preview card, ready to drag or copy.
+- **Keystrokes:** turn on Show keystrokes (Settings → Capture, or the menu) to show the keys you press at the bottom of the video, like ⌘C or esc. "Shortcuts only" leaves out normal typing; "All keys" shows everything. Reelmark's own shortcuts and anything typed into password fields never appear. Needs Input Monitoring access, and works in full-screen and area recordings.
+- **Notifications:** banners that pop up while you record are left out of the video (Settings → Capture → Hide notifications, on by default). You still see them on screen.
+- **Recordings library:** choose **Recordings…** in the menu to see every recording, grouped by day, with thumbnails and search. Double-click to open, drag into another app, or right-click to trim, rename, copy, show in Finder or move to the Trash. The menu's **Recent** submenu opens the last five.
+- **Disk space:** Reelmark warns before starting if free space would only last a few minutes, and stops and saves the recording if the disk is about to fill up.
 
 ## Settings
 
 | Section | What's there |
 |---|---|
-| General | Launch at login, countdown (off/3s/5s), sounds, permission status |
-| Capture | Show pointer, highlight clicks, remember last area, border around the recording area |
+| General | Launch at login, countdown (off/3s/5s), sounds, permission status (screen, microphone, camera, input monitoring) |
+| Capture | Show pointer, highlight clicks, hide notifications, hide desktop icons, show keystrokes (shortcuts only or all keys), remember last area, border around the recording area |
 | Video | Format (MP4/MOV), frame rate (24/30/60), quality (Standard/High/Max), resolution (Native/1080p/720p), live size estimate. Advanced: codec, manual bitrate |
 | Audio | System audio, microphone, microphone choice, live input level |
+| Camera | Show camera, camera choice, size (Small/Medium/Large), mirror, live preview |
 | Output | Save folder, file name pattern (`{date}`, `{time}`), what happens after recording |
 | Shortcuts | Change or clear the four global shortcuts |
 
@@ -81,9 +94,16 @@ To work on it in Xcode, open `Package.swift`. For running the app, use `build.sh
 | `Engine/AudioMixer.swift` | Mixes the system audio and mic tracks into one after recording (video is copied, not re-encoded) |
 | `Engine/AudioLevelTap.swift` | Measures live audio levels for the control bar meters |
 | `Capture/RecorderController.swift` | Runs a recording: target selection, countdown, engine, controls, file delivery |
-| `Capture/AreaSelector.swift` | Overlay for drawing, moving and resizing the recording area |
+| `Capture/AreaSelector.swift` | Overlay for drawing, moving and resizing the recording area, with ratio lock and exact sizes |
+| `Capture/ShareExporter.swift` | Smaller MP4 copies and GIFs, with a progress card |
 | `Capture/ControlBar.swift` | Recording control bar and live audio meters |
 | `Capture/Overlays.swift` | Countdown, recording border, preview card |
+| `Capture/CameraBubble.swift` | Camera bubble shown during recording, and the camera preview in Settings |
+| `Capture/TrimWindow.swift` | Trim window and lossless export |
+| `Capture/KeystrokeOverlay.swift` | Keystroke overlay: listen-only event tap, key formatting, on-screen pills |
+| `UI/RecordingsStore.swift` | Watches the save folder; the list of recordings, thumbnails, rename and trash |
+| `UI/LibraryWindow.swift` | The Recordings window |
+| `Support/DiskSpace.swift` | Free-space checks before and during recording |
 | `Settings/` | Preferences model, encoding plan, settings window |
 | `Support/Hotkeys.swift` | Global shortcuts (Carbon `RegisterEventHotKey`, no Accessibility permission needed) |
 

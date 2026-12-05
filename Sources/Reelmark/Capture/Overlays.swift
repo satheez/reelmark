@@ -180,19 +180,29 @@ final class PreviewPresenter {
 
     func show(url: URL, on screen: NSScreen) async {
         close()
-        let asset = AVURLAsset(url: url)
-        let duration = (try? await asset.load(.duration))?.seconds ?? 0
-        let generator = AVAssetImageGenerator(asset: asset)
-        generator.appliesPreferredTrackTransform = true
-        generator.maximumSize = CGSize(width: 640, height: 640)
-        let time = CMTime(seconds: min(0.5, duration / 2), preferredTimescale: 600)
-        let thumbnail = (try? await generator.image(at: time).image).map {
-            NSImage(cgImage: $0, size: NSSize(width: $0.width, height: $0.height))
+        let isGIF = url.pathExtension.lowercased() == "gif"
+        var duration: Double = 0
+        var thumbnail: NSImage?
+        if isGIF {
+            thumbnail = NSImage(contentsOf: url)
+        } else {
+            let asset = AVURLAsset(url: url)
+            let seconds = (try? await asset.load(.duration))?.seconds ?? 0
+            duration = seconds.isFinite ? seconds : 0
+            let generator = AVAssetImageGenerator(asset: asset)
+            generator.appliesPreferredTrackTransform = true
+            generator.maximumSize = CGSize(width: 640, height: 640)
+            let time = CMTime(seconds: min(0.5, duration / 2), preferredTimescale: 600)
+            thumbnail = (try? await generator.image(at: time).image).map {
+                NSImage(cgImage: $0, size: NSSize(width: $0.width, height: $0.height))
+            }
         }
         let bytes = (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)?.int64Value ?? 0
 
         let card = PreviewCard(url: url, thumbnail: thumbnail, duration: duration, bytes: bytes,
                                onClose: { [weak self] in self?.close() },
+                               onTrim: { [weak self] in self?.trim(url: url, screen: screen) },
+                               onExport: { [weak self] format in self?.export(url: url, as: format, screen: screen) },
                                onHover: { [weak self] hovering in self?.setHovering(hovering) })
         let panel = FloatingPanel.make(card, level: .floating, movable: false)
         let visible = screen.visibleFrame
@@ -205,6 +215,26 @@ final class PreviewPresenter {
         }, completionHandler: nil)
         self.panel = panel
         scheduleDismiss()
+    }
+
+    /// Hides the card while trimming, then shows it again for the (possibly shorter) file.
+    private func trim(url: URL, screen: NSScreen) {
+        close()
+        Task {
+            _ = await TrimWindow.run(url: url)
+            await show(url: url, on: screen)
+        }
+    }
+
+    /// Swaps the card for a progress card; the finished copy then gets its own preview card.
+    /// If the export is cancelled or fails, the original card comes back.
+    private func export(url: URL, as format: ShareFormat, screen: NSScreen) {
+        close()
+        Task {
+            if await ShareExporter.run(url, as: format, on: screen) == nil {
+                await show(url: url, on: screen)
+            }
+        }
     }
 
     private func setHovering(_ hovering: Bool) {
@@ -235,7 +265,11 @@ private struct PreviewCard: View {
     let duration: Double
     let bytes: Int64
     let onClose: () -> Void
+    let onTrim: () -> Void
+    let onExport: (ShareFormat) -> Void
     let onHover: (Bool) -> Void
+
+    private var isGIF: Bool { url.pathExtension.lowercased() == "gif" }
     @State private var hovering = false
 
     var body: some View {
@@ -252,12 +286,14 @@ private struct PreviewCard: View {
                 .frame(width: 248, height: 140)
                 .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(alignment: .bottomLeading) {
-                    Text(Self.format(duration))
-                        .font(.caption.monospacedDigit().weight(.medium))
-                        .padding(.horizontal, 6).padding(.vertical, 2)
-                        .background(.black.opacity(0.6), in: Capsule())
-                        .foregroundStyle(.white)
-                        .padding(8)
+                    if duration > 0 {
+                        Text(Self.format(duration))
+                            .font(.caption.monospacedDigit().weight(.medium))
+                            .padding(.horizontal, 6).padding(.vertical, 2)
+                            .background(.black.opacity(0.6), in: Capsule())
+                            .foregroundStyle(.white)
+                            .padding(8)
+                    }
                 }
                 .onTapGesture { NSWorkspace.shared.open(url) }
                 .onDrag { NSItemProvider(contentsOf: url) ?? NSItemProvider() }
@@ -287,6 +323,10 @@ private struct PreviewCard: View {
             }
 
             HStack(spacing: 6) {
+                if !isGIF {
+                    action("Trim", "scissors", perform: onTrim)
+                    exportMenu
+                }
                 action("Show in Finder", "folder") {
                     NSWorkspace.shared.activateFileViewerSelecting([url])
                     onClose()
@@ -308,6 +348,27 @@ private struct PreviewCard: View {
         .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.08)))
         .padding(8)
         .onHover { hovering = $0; onHover($0) }
+    }
+
+    private var exportMenu: some View {
+        Menu {
+            Button(ShareFormat.hd1080.menuTitle) { onExport(.hd1080) }
+            Button(ShareFormat.hd720.menuTitle) { onExport(.hd720) }
+            Divider()
+            if duration <= ShareFormat.gifMaxSeconds {
+                Button(ShareFormat.gif.menuTitle) { onExport(.gif) }
+            } else {
+                Button("GIF (trim to under a minute first)") {}.disabled(true)
+            }
+        } label: {
+            Label("Export", systemImage: "square.and.arrow.up")
+                .labelStyle(.iconOnly)
+                .frame(maxWidth: .infinity, minHeight: 22)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.bordered)
+        .menuIndicator(.hidden)
+        .help("Export a smaller copy or a GIF for sharing")
     }
 
     private func action(_ title: String, _ icon: String, role: ButtonRole? = nil,

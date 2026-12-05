@@ -35,6 +35,41 @@ enum Permissions {
         }
     }
 
+    /// Input Monitoring lets Reelmark see which keys are pressed, for the keystroke overlay.
+    static var hasInputMonitoring: Bool { CGPreflightListenEventAccess() }
+
+    /// Shows the system prompt the first time; after that macOS only allows changes in System Settings.
+    static func requestInputMonitoring() {
+        guard !hasInputMonitoring else { return }
+        let defaults = UserDefaults.standard
+        if defaults.bool(forKey: Keys.didRequestInputMonitoring) {
+            openInputMonitoringSettings()
+        } else {
+            defaults.set(true, forKey: Keys.didRequestInputMonitoring)
+            _ = CGRequestListenEventAccess()
+        }
+    }
+
+    static func openInputMonitoringSettings() {
+        open("x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")
+    }
+
+    static var cameraStatus: AVAuthorizationStatus {
+        AVCaptureDevice.authorizationStatus(for: .video)
+    }
+
+    static func ensureCamera() async -> Bool {
+        switch cameraStatus {
+        case .authorized: return true
+        case .notDetermined: return await AVCaptureDevice.requestAccess(for: .video)
+        default: return false
+        }
+    }
+
+    static func openCameraSettings() {
+        open("x-apple.systempreferences:com.apple.preference.security?Privacy_Camera")
+    }
+
     static func openMicrophoneSettings() {
         open("x-apple.systempreferences:com.apple.preference.security?Privacy_Microphone")
     }

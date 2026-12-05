@@ -32,6 +32,10 @@
     <true/>
     <key>NSMicrophoneUsageDescription</key>
     <string>Reelmark records your microphone only when you turn on “Record microphone”.</string>
+    <key>NSCameraUsageDescription</key>
+    <string>Reelmark shows your camera in recordings only when you turn on “Camera”.</string>
+    <key>NSCameraUseContinuityCameraDeviceType</key>
+    <true/>
     <key>NSHumanReadableCopyright</key>
     <string>© 2026 Satheez</string>
 </dict>

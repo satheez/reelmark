@@ -1,6 +1,7 @@
 @preconcurrency import AVFoundation
 import CoreMedia
 import ScreenCaptureKit
+import os
 
 enum CaptureError: LocalizedError {
     case noFrames
@@ -29,6 +30,8 @@ struct CaptureRequest {
     let captureSystemAudio: Bool
     let captureMicrophone: Bool
     let microphoneID: String?
+    /// System audio is captured but silent until unmuted from the control bar.
+    var systemAudioStartsMuted = false
 }
 
 /// Captures with ScreenCaptureKit and encodes with AVAssetWriter, so bitrate and codec are under our control.
@@ -55,12 +58,31 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     /// Live audio levels for the control bar's meters.
     let levels = AudioLevelTap()
 
+    /// Muted sources are written as silence, so the audio track keeps running and can be unmuted any time.
+    private struct Mutes { var system = false; var microphone = false }
+    private let mutes = OSAllocatedUnfairLock(initialState: Mutes())
+
+    func setMuted(_ muted: Bool, _ source: AudioLevelTap.Source) {
+        mutes.withLock { m in
+            switch source {
+            case .system: m.system = muted
+            case .microphone: m.microphone = muted
+            }
+        }
+    }
+
     /// Called on the main queue if capture stops unexpectedly (e.g. the window closed or permission was revoked).
     var onUnexpectedStop: ((Error) -> Void)?
 
     init(request: CaptureRequest) {
         self.request = request
         super.init()
+        setMuted(request.systemAudioStartsMuted, .system)
+    }
+
+    /// Swaps the capture filter while recording, e.g. to let in a window that opened after the start.
+    func updateFilter(_ filter: SCContentFilter) async {
+        try? await stream?.updateContentFilter(filter)
     }
 
     // MARK: - Start
@@ -197,14 +219,45 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
                 lastVideoTime = pts
             }
         case .audio:
-            levels.measure(sampleBuffer, from: .system)
-            appendAudio(sampleBuffer, to: systemAudioInput)
+            handleAudio(sampleBuffer, from: .system, to: systemAudioInput)
         case .microphone:
-            levels.measure(sampleBuffer, from: .microphone)
-            appendAudio(sampleBuffer, to: micInput)
+            handleAudio(sampleBuffer, from: .microphone, to: micInput)
         @unknown default:
             break
         }
+    }
+
+    private func handleAudio(_ buffer: CMSampleBuffer, from source: AudioLevelTap.Source, to input: AVAssetWriterInput?) {
+        let muted = mutes.withLock { m in source == .system ? m.system : m.microphone }
+        if muted {
+            if let silence = Self.silentCopy(of: buffer) { appendAudio(silence, to: input) }
+        } else {
+            levels.measure(buffer, from: source)
+            appendAudio(buffer, to: input)
+        }
+    }
+
+    /// Same format, length and timing as `buffer`, but every sample is zero.
+    private static func silentCopy(of buffer: CMSampleBuffer) -> CMSampleBuffer? {
+        guard let format = CMSampleBufferGetFormatDescription(buffer),
+              let source = CMSampleBufferGetDataBuffer(buffer) else { return nil }
+        let length = CMBlockBufferGetDataLength(source)
+        var block: CMBlockBuffer?
+        guard CMBlockBufferCreateWithMemoryBlock(allocator: kCFAllocatorDefault, memoryBlock: nil, blockLength: length,
+                                                 blockAllocator: kCFAllocatorDefault, customBlockSource: nil,
+                                                 offsetToData: 0, dataLength: length,
+                                                 flags: kCMBlockBufferAssureMemoryNowFlag,
+                                                 blockBufferOut: &block) == noErr,
+              let block,
+              CMBlockBufferFillDataBytes(with: 0, blockBuffer: block, offsetIntoDestination: 0,
+                                         dataLength: length) == noErr else { return nil }
+        var copy: CMSampleBuffer?
+        guard CMAudioSampleBufferCreateReadyWithPacketDescriptions(
+            allocator: kCFAllocatorDefault, dataBuffer: block, formatDescription: format,
+            sampleCount: CMSampleBufferGetNumSamples(buffer),
+            presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(buffer),
+            packetDescriptions: nil, sampleBufferOut: &copy) == noErr else { return nil }
+        return copy
     }
 
     private func appendAudio(_ buffer: CMSampleBuffer, to input: AVAssetWriterInput?) {

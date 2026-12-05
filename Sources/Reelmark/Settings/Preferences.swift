@@ -12,7 +12,13 @@ enum Keys {
     static let highlightClicks = "highlightClicks"
     static let showAreaBorder = "showAreaBorder"
     static let rememberArea = "rememberArea"
+    static let hideDesktopIcons = "hideDesktopIcons"
+    static let hideNotifications = "hideNotifications"
+    static let showKeystrokes = "showKeystrokes"
+    static let keystrokeMode = "keystrokeMode"
+    static let didRequestInputMonitoring = "didRequestInputMonitoring"
     static let lastArea = "lastArea"
+    static let areaAspect = "areaAspect"
 
     static let format = "videoFormat"
     static let frameRate = "frameRate"
@@ -25,6 +31,12 @@ enum Keys {
     static let recordSystemAudio = "recordSystemAudio"
     static let recordMicrophone = "recordMicrophone"
     static let microphoneID = "microphoneID"
+
+    static let showCamera = "showCamera"
+    static let cameraID = "cameraID"
+    static let cameraSize = "cameraSize"
+    static let mirrorCamera = "mirrorCamera"
+    static let cameraCenter = "cameraCenter"
 
     static let saveFolder = "saveFolder"
     static let filenamePattern = "filenamePattern"
@@ -117,6 +129,90 @@ enum AfterRecording: String, CaseIterable, Identifiable {
     }
 }
 
+/// Aspect-ratio lock for the area selector.
+enum AreaAspect: String, CaseIterable, Identifiable {
+    case free, wide, standard, square, vertical
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .free: "Free"
+        case .wide: "16:9"
+        case .standard: "4:3"
+        case .square: "1:1"
+        case .vertical: "9:16"
+        }
+    }
+    /// Width divided by height, or nil for no lock.
+    var ratio: CGFloat? {
+        switch self {
+        case .free: nil
+        case .wide: 16.0 / 9.0
+        case .standard: 4.0 / 3.0
+        case .square: 1
+        case .vertical: 9.0 / 16.0
+        }
+    }
+    /// The lock matching a size, e.g. 1280×720 → 16:9, or Free if none matches.
+    static func matching(width: Int, height: Int) -> AreaAspect {
+        guard height > 0 else { return .free }
+        let ratio = CGFloat(width) / CGFloat(height)
+        return allCases.first { $0.ratio.map { abs($0 - ratio) < 0.01 } ?? false } ?? .free
+    }
+}
+
+/// Common video sizes offered in the area selector, in pixels.
+struct AreaSizePreset: Identifiable {
+    let name: String
+    let width: Int
+    let height: Int
+    var id: String { name }
+
+    static let all = [
+        AreaSizePreset(name: "1080p", width: 1920, height: 1080),
+        AreaSizePreset(name: "720p", width: 1280, height: 720),
+        AreaSizePreset(name: "Square", width: 1080, height: 1080),
+        AreaSizePreset(name: "Vertical", width: 1080, height: 1920),
+    ]
+}
+
+enum KeystrokeMode: String, CaseIterable, Identifiable {
+    case shortcuts, allKeys
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .shortcuts: "Shortcuts only"
+        case .allKeys: "All keys"
+        }
+    }
+}
+
+enum CameraSize: String, CaseIterable, Identifiable {
+    case small, medium, large
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .small: "Small"
+        case .medium: "Medium"
+        case .large: "Large"
+        }
+    }
+    /// Diameter of the camera bubble, in points.
+    var diameter: CGFloat {
+        switch self {
+        case .small: 140
+        case .medium: 200
+        case .large: 280
+        }
+    }
+    var next: CameraSize {
+        switch self {
+        case .small: .medium
+        case .medium: .large
+        case .large: .small
+        }
+    }
+}
+
 enum Countdown: Int, CaseIterable, Identifiable {
     case off = 0, three = 3, five = 5
     var id: Int { rawValue }
@@ -137,6 +233,10 @@ enum Prefs {
             Keys.highlightClicks: false,
             Keys.showAreaBorder: true,
             Keys.rememberArea: true,
+            Keys.hideDesktopIcons: false,
+            Keys.hideNotifications: true,
+            Keys.showKeystrokes: false,
+            Keys.keystrokeMode: KeystrokeMode.shortcuts.rawValue,
             Keys.format: VideoFormat.mp4.rawValue,
             Keys.frameRate: FrameRate.fps30.rawValue,
             Keys.quality: Quality.high.rawValue,
@@ -147,6 +247,10 @@ enum Prefs {
             Keys.recordSystemAudio: true,
             Keys.recordMicrophone: false,
             Keys.microphoneID: "",
+            Keys.showCamera: false,
+            Keys.cameraID: "",
+            Keys.cameraSize: CameraSize.medium.rawValue,
+            Keys.mirrorCamera: true,
             Keys.saveFolder: defaultSaveFolder.path,
             Keys.filenamePattern: "Reelmark {date} at {time}",
             Keys.afterRecording: AfterRecording.preview.rawValue,
@@ -164,6 +268,12 @@ enum Prefs {
     static var highlightClicks: Bool { d.bool(forKey: Keys.highlightClicks) }
     static var showAreaBorder: Bool { d.bool(forKey: Keys.showAreaBorder) }
     static var rememberArea: Bool { d.bool(forKey: Keys.rememberArea) }
+    static var hideDesktopIcons: Bool { d.bool(forKey: Keys.hideDesktopIcons) }
+    static var hideNotifications: Bool { d.bool(forKey: Keys.hideNotifications) }
+    static var showKeystrokes: Bool { d.bool(forKey: Keys.showKeystrokes) }
+    static var keystrokeMode: KeystrokeMode {
+        KeystrokeMode(rawValue: d.string(forKey: Keys.keystrokeMode) ?? "") ?? .shortcuts
+    }
 
     static var format: VideoFormat { VideoFormat(rawValue: d.string(forKey: Keys.format) ?? "") ?? .mp4 }
     static var frameRate: FrameRate { FrameRate(rawValue: d.integer(forKey: Keys.frameRate)) ?? .fps30 }
@@ -180,6 +290,22 @@ enum Prefs {
         return id.isEmpty ? nil : id
     }
 
+    static var showCamera: Bool { d.bool(forKey: Keys.showCamera) }
+    static var cameraID: String? {
+        let id = d.string(forKey: Keys.cameraID) ?? ""
+        return id.isEmpty ? nil : id
+    }
+    static var cameraSize: CameraSize {
+        get { CameraSize(rawValue: d.string(forKey: Keys.cameraSize) ?? "") ?? .medium }
+        set { d.set(newValue.rawValue, forKey: Keys.cameraSize) }
+    }
+    static var mirrorCamera: Bool { d.bool(forKey: Keys.mirrorCamera) }
+    /// Where the camera bubble was last placed (global screen coordinates).
+    static var cameraCenter: NSPoint? {
+        get { d.string(forKey: Keys.cameraCenter).map { NSPointFromString($0) } }
+        set { d.set(newValue.map { NSStringFromPoint($0) }, forKey: Keys.cameraCenter) }
+    }
+
     static var saveFolder: URL {
         let path = d.string(forKey: Keys.saveFolder) ?? ""
         return path.isEmpty ? defaultSaveFolder : URL(fileURLWithPath: path, isDirectory: true)
@@ -190,6 +316,11 @@ enum Prefs {
     }
 
     /// Last selected area in global screen coordinates (AppKit, bottom-left origin).
+    static var areaAspect: AreaAspect {
+        get { AreaAspect(rawValue: d.string(forKey: Keys.areaAspect) ?? "") ?? .free }
+        set { d.set(newValue.rawValue, forKey: Keys.areaAspect) }
+    }
+
     static var lastArea: NSRect? {
         get {
             guard let s = d.string(forKey: Keys.lastArea) else { return nil }

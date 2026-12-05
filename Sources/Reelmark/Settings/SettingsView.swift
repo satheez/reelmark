@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum SettingsSection: String, CaseIterable, Identifiable {
-    case general, capture, video, audio, output, shortcuts
+    case general, capture, video, audio, camera, output, shortcuts
 
     var id: String { rawValue }
 
@@ -11,6 +11,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .capture: "Capture"
         case .video: "Video"
         case .audio: "Audio"
+        case .camera: "Camera"
         case .output: "Output"
         case .shortcuts: "Shortcuts"
         }
@@ -22,6 +23,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .capture: "viewfinder"
         case .video: "video.fill"
         case .audio: "waveform"
+        case .camera: "person.crop.circle.fill"
         case .output: "folder.fill"
         case .shortcuts: "keyboard.fill"
         }
@@ -33,6 +35,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .capture: .red
         case .video: .blue
         case .audio: .orange
+        case .camera: .green
         case .output: .teal
         case .shortcuts: .indigo
         }
@@ -69,6 +72,7 @@ struct SettingsView: View {
         case .capture: CapturePane()
         case .video: VideoPane()
         case .audio: AudioPane()
+        case .camera: CameraPane()
         case .output: OutputPane()
         case .shortcuts: ShortcutsPane()
         }

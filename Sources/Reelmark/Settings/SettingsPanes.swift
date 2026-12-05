@@ -1,5 +1,6 @@
 import AppKit
 import AVFoundation
+import Combine
 import ServiceManagement
 import SwiftUI
 
@@ -11,6 +12,8 @@ struct GeneralPane: View {
     @State private var launchAtLogin = SMAppService.mainApp.status == .enabled
     @State private var screenGranted = Permissions.hasScreenRecording
     @State private var micStatus = Permissions.microphoneStatus
+    @State private var cameraStatus = Permissions.cameraStatus
+    @State private var inputMonitoring = Permissions.hasInputMonitoring
 
     var body: some View {
         Form {
@@ -45,12 +48,18 @@ struct GeneralPane: View {
                                     action: Permissions.openScreenRecordingSettings)
                 PermissionStatusRow(title: "Microphone", granted: micStatus == .authorized,
                                     action: Permissions.openMicrophoneSettings)
+                PermissionStatusRow(title: "Camera", granted: cameraStatus == .authorized,
+                                    action: Permissions.openCameraSettings)
+                PermissionStatusRow(title: "Input Monitoring (keystrokes)", granted: inputMonitoring,
+                                    action: Permissions.openInputMonitoringSettings)
             }
         }
         .formStyle(.grouped)
         .onAppear {
             screenGranted = Permissions.hasScreenRecording
             micStatus = Permissions.microphoneStatus
+            cameraStatus = Permissions.cameraStatus
+            inputMonitoring = Permissions.hasInputMonitoring
         }
     }
 }
@@ -79,6 +88,12 @@ struct CapturePane: View {
     @AppStorage(Keys.highlightClicks) private var highlightClicks = false
     @AppStorage(Keys.showAreaBorder) private var showAreaBorder = true
     @AppStorage(Keys.rememberArea) private var rememberArea = true
+    @AppStorage(Keys.hideDesktopIcons) private var hideDesktopIcons = false
+    @AppStorage(Keys.hideNotifications) private var hideNotifications = true
+    @AppStorage(Keys.showKeystrokes) private var showKeystrokes = false
+    @AppStorage(Keys.keystrokeMode) private var keystrokeMode: KeystrokeMode = .shortcuts
+    @State private var inputMonitoring = Permissions.hasInputMonitoring
+    private let refresh = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Form {
@@ -89,6 +104,47 @@ struct CapturePane: View {
                     Text("Draws a circle wherever you click.")
                 }
                 .disabled(!showCursor)
+            }
+
+            Section("Desktop") {
+                Toggle(isOn: $hideNotifications) {
+                    Text("Hide notifications")
+                    Text("Notification banners don't appear in the video. You still see them on screen.")
+                }
+                Toggle(isOn: $hideDesktopIcons) {
+                    Text("Hide desktop icons")
+                    Text("Keeps files and widgets on your desktop out of the video. Your wallpaper still shows.")
+                }
+            }
+
+            Section {
+                Toggle(isOn: $showKeystrokes) {
+                    Text("Show keystrokes")
+                    Text("Shows the keys you press at the bottom of full-screen and area recordings.")
+                }
+                .onChange(of: showKeystrokes) { _, enabled in
+                    if enabled { Permissions.requestInputMonitoring() }
+                }
+                if showKeystrokes {
+                    Picker("Show", selection: $keystrokeMode) {
+                        ForEach(KeystrokeMode.allCases) { Text($0.label).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    if !inputMonitoring {
+                        LabeledContent {
+                            Button("Allow…", action: Permissions.requestInputMonitoring)
+                        } label: {
+                            Text("Input Monitoring access needed")
+                            Text("Turn on Reelmark in System Settings, then quit and reopen Reelmark.")
+                        }
+                    }
+                }
+            } header: {
+                Text("Keystrokes")
+            } footer: {
+                Text("“Shortcuts only” shows combinations like ⌘C and keys like esc or the arrows, but not your typing. Passwords never appear: macOS keeps them from other apps.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Area recording") {
@@ -106,6 +162,9 @@ struct CapturePane: View {
             }
         }
         .formStyle(.grouped)
+        .onReceive(refresh) { _ in
+            if showKeystrokes { inputMonitoring = Permissions.hasInputMonitoring }
+        }
     }
 }
 
@@ -264,6 +323,82 @@ struct AudioPane: View {
     private func restartMeter() {
         guard recordMicrophone, micStatus == .authorized else { meter.stop(); return }
         meter.start(deviceID: microphoneID.isEmpty ? nil : microphoneID)
+    }
+}
+
+// MARK: - Camera
+
+struct CameraPane: View {
+    @AppStorage(Keys.showCamera) private var showCamera = false
+    @AppStorage(Keys.cameraID) private var cameraID = ""
+    @AppStorage(Keys.cameraSize) private var size: CameraSize = .medium
+    @AppStorage(Keys.mirrorCamera) private var mirror = true
+    @State private var status = Permissions.cameraStatus
+    @State private var devices: [AVCaptureDevice] = []
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle(isOn: $showCamera) {
+                    Text("Show camera")
+                    Text("A round video of you in the corner of full-screen and area recordings.")
+                }
+                .onChange(of: showCamera) { _, enabled in
+                    guard enabled else { return }
+                    Task {
+                        _ = await Permissions.ensureCamera()
+                        status = Permissions.cameraStatus
+                    }
+                }
+            } footer: {
+                Text("While recording, drag the bubble to move it and double-click it to change its size. Window recordings don't include the camera.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+
+            if showCamera {
+                if status == .denied || status == .restricted {
+                    Section {
+                        LabeledContent("Camera access is off") {
+                            Button("Open System Settings", action: Permissions.openCameraSettings)
+                        }
+                    }
+                } else {
+                    Section {
+                        Picker("Camera", selection: $cameraID) {
+                            Text("System default").tag("")
+                            ForEach(devices, id: \.uniqueID) { Text($0.localizedName).tag($0.uniqueID) }
+                        }
+                        Picker("Size", selection: $size) {
+                            ForEach(CameraSize.allCases) { Text($0.label).tag($0) }
+                        }
+                        .pickerStyle(.segmented)
+                        Toggle(isOn: $mirror) {
+                            Text("Mirror")
+                            Text("Shows you as in a mirror. Turn off if text behind you should read normally.")
+                        }
+                    }
+
+                    if status == .authorized {
+                        Section("Preview") {
+                            HStack {
+                                Spacer()
+                                CameraPreview(deviceID: cameraID.isEmpty ? nil : cameraID, mirrored: mirror)
+                                    .frame(width: 140, height: 140)
+                                    .id("\(cameraID)-\(mirror)")
+                                Spacer()
+                            }
+                            .padding(.vertical, 6)
+                        }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear {
+            devices = CameraFeed.devices()
+            status = Permissions.cameraStatus
+        }
     }
 }
 

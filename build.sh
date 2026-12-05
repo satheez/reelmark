@@ -145,6 +145,8 @@ reset_permissions_if_needed() {
     [[ $IDENTITY_CHANGED == 1 ]] || return 0
     tccutil reset ScreenCapture "$BUNDLE_ID" >/dev/null 2>&1 || true
     tccutil reset Microphone "$BUNDLE_ID" >/dev/null 2>&1 || true
+    tccutil reset Camera "$BUNDLE_ID" >/dev/null 2>&1 || true
+    tccutil reset ListenEvent "$BUNDLE_ID" >/dev/null 2>&1 || true
     if [[ $ADHOC == 1 ]]; then
         echo "  Signed ad-hoc, so macOS will ask for Screen Recording again after every build."
     else

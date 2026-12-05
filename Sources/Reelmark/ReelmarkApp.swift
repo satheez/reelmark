@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         HotkeyManager.shared.onAction = { RecorderController.shared.handle($0) }
         HotkeyManager.shared.registerAll()
+        RecordingsStore.shared.start()
         shortcutObserver = NotificationCenter.default.addObserver(forName: .shortcutsChanged, object: nil,
                                                                   queue: .main) { _ in
             MainActor.assumeIsolated { HotkeyManager.shared.registerAll() }
@@ -56,6 +57,11 @@ struct MenuBarLabel: View {
 
 struct MenuContent: View {
     @ObservedObject var recorder: RecorderController
+    @ObservedObject private var library = RecordingsStore.shared
+    @AppStorage(Keys.recordMicrophone) private var recordMicrophone = false
+    @AppStorage(Keys.recordSystemAudio) private var recordSystemAudio = true
+    @AppStorage(Keys.showCamera) private var showCamera = false
+    @AppStorage(Keys.showKeystrokes) private var showKeystrokes = false
 
     var body: some View {
         switch recorder.state {
@@ -79,14 +85,43 @@ struct MenuContent: View {
                 .hotkeyHint(.area)
             Button("Record Window") { recorder.recordWindow() }
                 .hotkeyHint(.window)
+
+            Divider()
+
+            // Quick switches for the next recording. Turning on the mic or camera asks for access if needed.
+            Toggle("Microphone", isOn: Binding(
+                get: { recordMicrophone },
+                set: { on in
+                    recordMicrophone = on
+                    if on { Task { _ = await Permissions.ensureMicrophone() } }
+                }
+            ))
+            Toggle("System Audio", isOn: $recordSystemAudio)
+            Toggle("Camera", isOn: Binding(
+                get: { showCamera },
+                set: { on in
+                    showCamera = on
+                    if on { Task { _ = await Permissions.ensureCamera() } }
+                }
+            ))
+            Toggle("Keystrokes", isOn: Binding(
+                get: { showKeystrokes },
+                set: { on in
+                    showKeystrokes = on
+                    if on { Permissions.requestInputMonitoring() }
+                }
+            ))
         }
 
         Divider()
 
-        Button("Open Recordings Folder") {
-            let folder = Prefs.saveFolder
-            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            NSWorkspace.shared.open(folder)
+        Button("Recordings…") { LibraryWindow.shared.show() }
+        if !library.recordings.isEmpty {
+            Menu("Recent") {
+                ForEach(library.recordings.prefix(5)) { item in
+                    Button(item.name) { NSWorkspace.shared.open(item.url) }
+                }
+            }
         }
         SettingsLink { Text("Settings…") }
             .keyboardShortcut(",")

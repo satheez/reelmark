@@ -7,7 +7,8 @@ import SwiftUI
 final class AudioMeterModel: ObservableObject {
     enum SourceState: Equatable {
         case live
-        case off      // turned off in Settings
+        case muted    // being recorded as silence; click to unmute
+        case off      // not captured in this recording (microphone turned off before starting)
         case denied   // turned on, but macOS hasn't given Reelmark access
     }
 
@@ -28,6 +29,24 @@ final class AudioMeterModel: ObservableObject {
         systemSmoothed = 0
         micLevels = Array(repeating: 0, count: Self.barCount)
         systemLevels = Array(repeating: 0, count: Self.barCount)
+    }
+
+    /// Switches a source between live and muted. Returns the new muted state, or nil if it can't be switched.
+    func toggle(_ source: AudioLevelTap.Source) -> Bool? {
+        switch source {
+        case .system:
+            guard system == .live || system == .muted else { return nil }
+            system = system == .live ? .muted : .live
+            systemSmoothed = 0
+            systemLevels = Array(repeating: 0, count: Self.barCount)
+            return system == .muted
+        case .microphone:
+            guard mic == .live || mic == .muted else { return nil }
+            mic = mic == .live ? .muted : .live
+            micSmoothed = 0
+            micLevels = Array(repeating: 0, count: Self.barCount)
+            return mic == .muted
+        }
     }
 
     func push(system newSystem: Float, microphone newMic: Float) {
@@ -89,11 +108,15 @@ struct ControlBarView: View {
 
     // One chip per audio source, grouped in a recessed pill.
     private var audio: some View {
-        HStack(spacing: 10) {
-            AudioSourceChip(kind: .microphone, state: meters.mic, levels: meters.micLevels)
-            AudioSourceChip(kind: .system, state: meters.system, levels: meters.systemLevels)
+        HStack(spacing: 2) {
+            AudioSourceChip(kind: .microphone, state: meters.mic, levels: meters.micLevels) {
+                recorder.toggleMute(.microphone)
+            }
+            AudioSourceChip(kind: .system, state: meters.system, levels: meters.systemLevels) {
+                recorder.toggleMute(.system)
+            }
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 4)
         .frame(height: 30)
         .background(.white.opacity(0.07), in: Capsule())
     }
@@ -158,18 +181,34 @@ private struct AudioSourceChip: View {
     let kind: Kind
     let state: AudioMeterModel.SourceState
     let levels: [Float]
+    let onToggle: () -> Void
+    @State private var hovering = false
+
+    private var canToggle: Bool { state == .live || state == .muted }
 
     var body: some View {
-        HStack(spacing: 5) {
-            Image(systemName: icon)
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(iconStyle)
-                .frame(width: 14)
-            if state == .live {
-                Waveform(levels: levels)
-                    .frame(width: 44, height: 18)
+        Button(action: onToggle) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(iconStyle)
+                    .frame(width: 14)
+                    .contentTransition(.symbolEffect(.replace))
+                if canToggle {
+                    // Stays in place while muted (flat and faded) so the bar doesn't change width.
+                    Waveform(levels: levels)
+                        .frame(width: 44, height: 18)
+                        .opacity(state == .muted ? 0.3 : 1)
+                }
             }
+            .padding(.horizontal, 6)
+            .frame(height: 26)
+            .background(Capsule().fill(.white.opacity(hovering && canToggle ? 0.12 : 0)))
+            .contentShape(Capsule())
         }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
         .help(help)
     }
 
@@ -185,18 +224,20 @@ private struct AudioSourceChip: View {
     private var iconStyle: AnyShapeStyle {
         switch state {
         case .live: (levels.last ?? 0) > 0.08 ? AnyShapeStyle(.white) : AnyShapeStyle(.secondary)
+        case .muted: AnyShapeStyle(Color.red)
         case .off: AnyShapeStyle(.tertiary)
-        case .denied: AnyShapeStyle(.orange)
+        case .denied: AnyShapeStyle(Color.orange)
         }
     }
 
     private var help: String {
         switch (kind, state) {
-        case (.microphone, .live): "Recording your microphone"
-        case (.microphone, .off): "Microphone is off. Turn it on in Settings → Audio."
+        case (.microphone, .live): "Recording your microphone. Click to mute."
+        case (.microphone, .muted): "Microphone muted. Click to unmute."
+        case (.microphone, .off): "Microphone wasn't on when this recording started. Turn it on from the menu bar for the next one."
         case (.microphone, .denied): "Microphone access is off for Reelmark in System Settings → Privacy & Security."
-        case (.system, .live): "Recording sound from your Mac"
-        case (.system, _): "System audio is off. Turn it on in Settings → Audio."
+        case (.system, .live): "Recording sound from your Mac. Click to mute."
+        case (.system, _): "System audio muted. Click to unmute."
         }
     }
 }
