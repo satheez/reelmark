@@ -32,6 +32,8 @@ struct CaptureRequest {
     let microphoneID: String?
     /// System audio is captured but silent until unmuted from the control bar.
     var systemAudioStartsMuted = false
+    /// Same for the microphone, when it's captured but "Microphone" was off.
+    var microphoneStartsMuted = false
 }
 
 /// Captures with ScreenCaptureKit and encodes with AVAssetWriter, so bitrate and codec are under our control.
@@ -78,6 +80,7 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
         self.request = request
         super.init()
         setMuted(request.systemAudioStartsMuted, .system)
+        setMuted(request.microphoneStartsMuted, .microphone)
     }
 
     /// Swaps the capture filter while recording, e.g. to let in a window that opened after the start.
@@ -230,11 +233,22 @@ final class CaptureEngine: NSObject, SCStreamOutput, SCStreamDelegate, @unchecke
     private func handleAudio(_ buffer: CMSampleBuffer, from source: AudioLevelTap.Source, to input: AVAssetWriterInput?) {
         let muted = mutes.withLock { m in source == .system ? m.system : m.microphone }
         if muted {
-            if let silence = Self.silentCopy(of: buffer) { appendAudio(silence, to: input) }
+            if let silence = Self.silenced(buffer) { appendAudio(silence, to: input) }
         } else {
             levels.measure(buffer, from: source)
             appendAudio(buffer, to: input)
         }
+    }
+
+    /// The buffer with every sample set to zero, keeping its format and timing so the track stays continuous.
+    /// Zeroes the samples in place, which works for any layout; makes a silent copy if that isn't possible.
+    private static func silenced(_ buffer: CMSampleBuffer) -> CMSampleBuffer? {
+        if let data = CMSampleBufferGetDataBuffer(buffer),
+           CMBlockBufferFillDataBytes(with: 0, blockBuffer: data, offsetIntoDestination: 0,
+                                      dataLength: CMBlockBufferGetDataLength(data)) == noErr {
+            return buffer
+        }
+        return silentCopy(of: buffer)
     }
 
     /// Same format, length and timing as `buffer`, but every sample is zero.

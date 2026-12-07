@@ -3,6 +3,11 @@ import SwiftUI
 // MARK: - Audio meter model
 
 /// Recent audio levels for the control bar. Fed about 20 times a second while recording.
+///
+/// The system-audio wave shows the sound as it is. The microphone wave follows your voice: it ignores
+/// steady background sound (a fan, the room, music playing from the speakers, which the mic does hear)
+/// by tracking that background and only showing what rises clearly above it, so the wave goes up when you
+/// talk and drops when you stop.
 @MainActor
 final class AudioMeterModel: ObservableObject {
     enum SourceState: Equatable {
@@ -21,12 +26,15 @@ final class AudioMeterModel: ObservableObject {
 
     private var micSmoothed: Float = 0
     private var systemSmoothed: Float = 0
+    /// Estimated steady background level at the mic, in dBFS.
+    private var micBackground: Float = -70
 
     func reset(mic: SourceState, system: SourceState) {
         self.mic = mic
         self.system = system
         micSmoothed = 0
         systemSmoothed = 0
+        micBackground = -70
         micLevels = Array(repeating: 0, count: Self.barCount)
         systemLevels = Array(repeating: 0, count: Self.barCount)
     }
@@ -49,12 +57,35 @@ final class AudioMeterModel: ObservableObject {
         }
     }
 
-    func push(system newSystem: Float, microphone newMic: Float) {
-        // Rise at once, fall gently, so the wave reads as speech rather than flicker.
-        micSmoothed = max(newMic, micSmoothed * 0.72)
-        systemSmoothed = max(newSystem, systemSmoothed * 0.72)
+    /// Levels in dBFS, as measured from the audio being recorded.
+    func push(systemDB: Float, micDB: Float) {
+        let systemLevel = Self.normalize(systemDB, floor: -50, ceiling: -8)
+
+        trackMicBackground(micDB)
+        let gate = max(micBackground + 9, -50)   // a voice must be clearly louder than the background
+        let micLevel = Self.normalize(micDB, floor: gate, ceiling: max(gate + 26, -8))
+
+        // Rise at once, fall quickly, so the wave stops soon after the sound does.
+        micSmoothed = max(micLevel, micSmoothed * 0.55)
+        systemSmoothed = max(systemLevel, systemSmoothed * 0.55)
         if mic == .live { micLevels = Array(micLevels.dropFirst()) + [micSmoothed] }
         if system == .live { systemLevels = Array(systemLevels.dropFirst()) + [systemSmoothed] }
+    }
+
+    /// Follows the mic level down quickly and up slowly. Speech comes and goes with short pauses, so the
+    /// estimate stays under it; steady sound like music doesn't pause, so the estimate climbs to meet it
+    /// within a couple of seconds.
+    private func trackMicBackground(_ db: Float) {
+        guard mic == .live, db > AudioLevelTap.silence else { return }
+        if db < micBackground {
+            micBackground += (db - micBackground) * 0.25
+        } else {
+            micBackground += max((db - micBackground) * 0.03, 0.05)
+        }
+    }
+
+    private static func normalize(_ db: Float, floor: Float, ceiling: Float) -> Float {
+        min(max((db - floor) / (ceiling - floor), 0), 1)
     }
 }
 
@@ -234,7 +265,7 @@ private struct AudioSourceChip: View {
         switch (kind, state) {
         case (.microphone, .live): "Recording your microphone. Click to mute."
         case (.microphone, .muted): "Microphone muted. Click to unmute."
-        case (.microphone, .off): "Microphone wasn't on when this recording started. Turn it on from the menu bar for the next one."
+        case (.microphone, .off): "Reelmark doesn't have microphone access yet. Turn on Microphone in the menu bar to allow it."
         case (.microphone, .denied): "Microphone access is off for Reelmark in System Settings → Privacy & Security."
         case (.system, .live): "Recording sound from your Mac. Click to mute."
         case (.system, _): "System audio muted. Click to unmute."

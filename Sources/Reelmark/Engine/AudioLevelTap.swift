@@ -8,7 +8,10 @@ import os
 final class AudioLevelTap: @unchecked Sendable {
     enum Source { case system, microphone }
 
-    private struct Peaks { var system: Float = 0; var microphone: Float = 0 }
+    /// Reported for a source that sent nothing, or only digital silence, since the last read.
+    static let silence: Float = -120
+
+    private struct Peaks { var system: Float = -120; var microphone: Float = -120 }
     private let peaks = OSAllocatedUnfairLock(initialState: Peaks())
 
     /// Called on the capture queue for every audio buffer.
@@ -22,7 +25,7 @@ final class AudioLevelTap: @unchecked Sendable {
         }
     }
 
-    /// Loudest level (0...1) per source since the last call, then resets.
+    /// Loudest level per source since the last call, in dBFS (0 is full scale), then resets.
     func take() -> (system: Float, microphone: Float) {
         peaks.withLock { p in
             defer { p = Peaks() }
@@ -30,7 +33,7 @@ final class AudioLevelTap: @unchecked Sendable {
         }
     }
 
-    /// RMS level of the buffer mapped from -55 dBFS...-6 dBFS to 0...1, so speech fills the meter nicely.
+    /// RMS level of the buffer in dBFS.
     private static func level(of buffer: CMSampleBuffer) -> Float? {
         guard let description = buffer.formatDescription,
               let asbd = CMAudioFormatDescriptionGetStreamBasicDescription(description)?.pointee else { return nil }
@@ -63,9 +66,7 @@ final class AudioLevelTap: @unchecked Sendable {
         guard let meanSquare else { return nil }
 
         let rms = meanSquare.squareRoot()
-        guard rms > 0 else { return 0 }
-        let db = 20 * log10(rms)
-        let floor: Float = -55, ceiling: Float = -6
-        return min(max((db - floor) / (ceiling - floor), 0), 1)
+        guard rms > 0 else { return silence }
+        return max(20 * log10(rms), silence)
     }
 }

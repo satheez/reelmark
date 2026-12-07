@@ -108,6 +108,10 @@ final class RecorderController: NSObject, ObservableObject {
     private func startRecording(_ target: Target, screen: NSScreen) async {
         var micAllowed = false
         if Prefs.recordMicrophone { micAllowed = await Permissions.ensureMicrophone() }
+        // The mic is captured whenever Reelmark may use it, so it can be switched on from the control bar
+        // mid-recording. With "Microphone" off it starts muted and is recorded as silence until clicked.
+        let captureMic = micAllowed || Permissions.microphoneStatus == .authorized
+        let micStartsMuted = !Prefs.recordMicrophone
 
         // The camera bubble appears before the countdown, so the camera has warmed up by the
         // first frame and there's a moment to drag it into place. Window recordings capture only
@@ -129,7 +133,7 @@ final class RecorderController: NSObject, ObservableObject {
         targetScreen = screen
         elapsedText = "0:00"
         meters.reset(
-            mic: Prefs.recordMicrophone ? (micAllowed ? .live : .denied) : .off,
+            mic: captureMic ? (micStartsMuted ? .muted : .live) : (Prefs.recordMicrophone ? .denied : .off),
             // System audio is always captured so it can be switched on mid-recording; "off" starts it muted.
             system: Prefs.recordSystemAudio ? .live : .muted
         )
@@ -200,9 +204,10 @@ final class RecorderController: NSObject, ObservableObject {
                 showsCursor: Prefs.showCursor,
                 showsClicks: Prefs.highlightClicks,
                 captureSystemAudio: true,
-                captureMicrophone: micAllowed,
+                captureMicrophone: captureMic,
                 microphoneID: Prefs.microphoneID,
-                systemAudioStartsMuted: meters.system == .muted
+                systemAudioStartsMuted: meters.system == .muted,
+                microphoneStartsMuted: meters.mic == .muted
             )
             let engine = CaptureEngine(request: request)
             engine.onUnexpectedStop = { [weak self] _ in
@@ -277,7 +282,8 @@ final class RecorderController: NSObject, ObservableObject {
     // MARK: - UI during recording
 
     private func showControlBar(on screen: NSScreen) {
-        let panel = FloatingPanel.make(ControlBarView(recorder: self, meters: meters))
+        // Not draggable, so a click on the mic or speaker never turns into moving the bar.
+        let panel = FloatingPanel.make(ControlBarView(recorder: self, meters: meters), movable: false)
         let visible = screen.visibleFrame
         panel.setFrameOrigin(NSPoint(x: visible.midX - panel.frame.width / 2, y: visible.minY + 20))
         panel.orderFrontRegardless()
@@ -314,7 +320,7 @@ final class RecorderController: NSObject, ObservableObject {
         if text != elapsedText { elapsedText = text }
 
         if let levels = engine?.levels.take() {
-            meters.push(system: levels.system, microphone: levels.microphone)
+            meters.push(systemDB: levels.system, micDB: levels.microphone)
         }
 
         // Every 2 seconds, let windows that Finder or Notification Center opened since the start

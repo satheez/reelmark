@@ -4,6 +4,12 @@ import SwiftUI
 
 // MARK: - Shared panel factory
 
+/// Floating panels never become the active window, so every click on them is a "first click".
+/// A plain NSHostingView may swallow that click instead of pressing the button under it.
+final class FirstClickHostingView<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
 @MainActor
 enum FloatingPanel {
     static func make<Content: View>(_ content: Content, level: NSWindow.Level = .statusBar,
@@ -20,7 +26,7 @@ enum FloatingPanel {
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
         panel.sharingType = .none   // extra safety on top of the capture filter
-        let hosting = NSHostingView(rootView: content)
+        let hosting = FirstClickHostingView(rootView: content)
         panel.contentView = hosting
         panel.setContentSize(hosting.fittingSize)
         return panel
