@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <!-- .NET Framework 4.8 is part of Windows 10 and 11, so nothing extra needs installing.
+         It's also what ScreenRecorderLib (C++/CLI) is built for. -->
+    <TargetFramework>net48</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Platforms>x64</Platforms>
+    <PlatformTarget>x64</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <RootNamespace>Reelmark</RootNamespace>
+    <AssemblyName>Reelmark</AssemblyName>
+    <ApplicationIcon>Assets\AppIcon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+
+    <Version>1.0.0</Version>
+    <Product>Reelmark</Product>
+    <Company>Satheez</Company>
+    <Description>Minimal screen recorder for Windows</Description>
+    <Copyright>Copyright © 2026 Satheez</Copyright>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Screen, window and audio capture with hardware H.264/HEVC encoding (MIT). -->
+    <PackageReference Include="ScreenRecorderLib" Version="7.0.1" />
+    <!-- Windows audio device enumeration and live level meters (MIT). -->
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="Microsoft.VisualBasic" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\AppIcon.png" />
+    <Resource Include="Assets\AppIcon.ico" />
+    <Resource Include="Assets\AppIconRecording.ico" />
+  </ItemGroup>
+
+</Project>

@@ -1,16 +1,27 @@
-# SwiftPM / build output
+# macOS
+.DS_Store
+
+# Mac app (SwiftPM)
+# (any folder level, including old build folders from before the mac/ move)
 .build/
 build/
-*.app
-*.zip
 Package.resolved
-
-# Xcode / macOS
-.DS_Store
+.swiftpm/
 xcuserdata/
 *.xcodeproj/
 DerivedData/
-.swiftpm/
+
+# Windows app (.NET)
+windows/**/bin/
+windows/**/obj/
+windows/out/
+windows/**/*.user
+.vs/
+
+# Release artifacts
+*.app
+*.zip
+dist/
 
 # Claude working files
 Claude outputs/
@@ -18,3 +29,4 @@ Claude outputs/
 # Local recordings
 *.mp4
 *.mov
+!docs/**/*.mp4

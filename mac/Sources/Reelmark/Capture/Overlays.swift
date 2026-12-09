@@ -25,7 +25,9 @@ enum FloatingPanel {
         panel.hasShadow = true
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
-        panel.sharingType = .none   // extra safety on top of the capture filter
+        // Extra safety on top of the capture filter. REELMARK_SCREENSHOT_MODE=1 lets screenshot tools
+        // see these panels, for documentation.
+        panel.sharingType = ProcessInfo.processInfo.environment["REELMARK_SCREENSHOT_MODE"] == nil ? .none : .readOnly
         let hosting = FirstClickHostingView(rootView: content)
         panel.contentView = hosting
         panel.setContentSize(hosting.fittingSize)

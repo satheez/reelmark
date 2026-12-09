@@ -1,0 +1,86 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Mac app
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        env:
+          SIGN_IDENTITY: "-"
+        run: bash mac/build.sh --zip
+
+      - name: Check the app bundle
+        run: |
+          APP=mac/build/Reelmark.app
+          test -x "$APP/Contents/MacOS/Reelmark"
+          plutil -lint "$APP/Contents/Info.plist"
+          codesign --verify --deep --strict "$APP"
+          lipo -info "$APP/Contents/MacOS/Reelmark"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reelmark-mac
+          path: dist/*.zip
+          retention-days: 14
+
+  windows:
+    name: Windows app
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        shell: pwsh
+        run: ./windows/build.ps1 -Zip
+
+      - name: Render screenshots
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "screenshots"
+          $p = Start-Process windows/out/x64/Reelmark.exe -ArgumentList "--screenshots", "`"$dir`"" -PassThru -Wait
+          Get-Content (Join-Path $dir "screenshots.log") -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Screenshots failed with exit code $($p.ExitCode)" }
+          Get-ChildItem $dir -Filter *.png | Format-Table Name, Length
+
+      # Hosted runners have no real display or GPU, so screen capture may not work there.
+      # The self-test still shows whether the capture library loads and starts.
+      - name: Record a 3-second test video
+        shell: pwsh
+        continue-on-error: true
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP "self-test"
+          $p = Start-Process windows/out/x64/Reelmark.exe -ArgumentList "--self-test", "`"$dir`"" -PassThru -Wait
+          Get-Content (Join-Path $dir "self-test.log") -ErrorAction SilentlyContinue
+          if ($p.ExitCode -ne 0) { throw "Self-test failed with exit code $($p.ExitCode)" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reelmark-windows
+          path: dist/*.zip
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reelmark-windows-screenshots
+          path: |
+            ${{ runner.temp }}/screenshots
+            ${{ runner.temp }}/self-test
+          retention-days: 14
+          if-no-files-found: ignore

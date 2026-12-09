@@ -19,6 +19,7 @@ enum Keys {
     static let didRequestInputMonitoring = "didRequestInputMonitoring"
     static let lastArea = "lastArea"
     static let areaAspect = "areaAspect"
+    static let controlBarOffset = "controlBarOffset"
 
     static let format = "videoFormat"
     static let frameRate = "frameRate"
@@ -316,6 +317,12 @@ enum Prefs {
     }
 
     /// Last selected area in global screen coordinates (AppKit, bottom-left origin).
+    /// Where the recording bar was last dragged to, relative to the bottom-left of the screen's visible area.
+    static var controlBarOffset: NSPoint? {
+        get { d.string(forKey: Keys.controlBarOffset).map { NSPointFromString($0) } }
+        set { d.set(newValue.map { NSStringFromPoint($0) }, forKey: Keys.controlBarOffset) }
+    }
+
     static var areaAspect: AreaAspect {
         get { AreaAspect(rawValue: d.string(forKey: Keys.areaAspect) ?? "") ?? .free }
         set { d.set(newValue.rawValue, forKey: Keys.areaAspect) }

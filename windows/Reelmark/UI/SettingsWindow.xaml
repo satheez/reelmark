@@ -1,0 +1,465 @@
+<Window x:Class="Reelmark.UI.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Reelmark Settings"
+        Width="880" Height="660" MinWidth="720" MinHeight="460"
+        WindowStartupLocation="CenterScreen" Background="{StaticResource WindowBrush}"
+        FontFamily="{StaticResource UiFont}">
+    <Window.Resources>
+        <Style x:Key="NavIcon" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Width" Value="22" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        </Style>
+        <Style x:Key="NavLabel" TargetType="TextBlock">
+            <Setter Property="Margin" Value="10,0,0,0" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Foreground" Value="{StaticResource TextPrimary}" />
+        </Style>
+        <Style x:Key="Key" TargetType="Border">
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Background" Value="#F3F3F3" />
+            <Setter Property="BorderBrush" Value="#D1D1D1" />
+            <Setter Property="BorderThickness" Value="1,1,1,2" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style x:Key="LabelStack" TargetType="StackPanel">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="0,0,20,0" />
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="230" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Sidebar -->
+        <DockPanel Margin="12,18,6,16">
+            <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="10,0,0,18">
+                <Image Source="pack://application:,,,/Assets/AppIcon.png" Width="30" Height="30" />
+                <TextBlock Text="Reelmark" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0"
+                           VerticalAlignment="Center" Foreground="{StaticResource TextPrimary}" />
+            </StackPanel>
+            <ListBox x:Name="Nav" BorderThickness="0" Background="Transparent" SelectionChanged="OnNavigate"
+                     ItemContainerStyle="{StaticResource NavItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                <ListBoxItem Tag="General">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource NavIcon}" Text="&#xE713;" />
+                        <TextBlock Style="{StaticResource NavLabel}" Text="General" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Capture">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource NavIcon}" Text="&#xE7F4;" />
+                        <TextBlock Style="{StaticResource NavLabel}" Text="Capture" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Video">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource NavIcon}" Text="&#xE714;" />
+                        <TextBlock Style="{StaticResource NavLabel}" Text="Video" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Audio">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource NavIcon}" Text="&#xE767;" />
+                        <TextBlock Style="{StaticResource NavLabel}" Text="Audio" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Camera">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource NavIcon}" Text="&#xE722;" />
+                        <TextBlock Style="{StaticResource NavLabel}" Text="Camera" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Output">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource NavIcon}" Text="&#xE838;" />
+                        <TextBlock Style="{StaticResource NavLabel}" Text="Output" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="Shortcuts">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource NavIcon}" Text="&#xE765;" />
+                        <TextBlock Style="{StaticResource NavLabel}" Text="Shortcuts" />
+                    </StackPanel>
+                </ListBoxItem>
+                <ListBoxItem Tag="About">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource NavIcon}" Text="&#xE946;" />
+                        <TextBlock Style="{StaticResource NavLabel}" Text="About" />
+                    </StackPanel>
+                </ListBoxItem>
+            </ListBox>
+        </DockPanel>
+
+        <!-- Pages -->
+        <ScrollViewer x:Name="PageScroller" Grid.Column="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="Pages" Margin="20,18,32,32" MaxWidth="720" HorizontalAlignment="Stretch">
+                <TextBlock x:Name="PageTitleText" Style="{StaticResource PageTitle}" Margin="2,0,0,6" />
+
+                <!-- General -->
+                <StackPanel x:Name="GeneralPage">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Border Style="{StaticResource Row}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding LaunchAtLogin}"
+                                          Checked="OnLaunchAtLoginChanged" Unchecked="OnLaunchAtLoginChanged">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Body}" Text="Launch at login" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="Start Reelmark in the system tray when you sign in to Windows." />
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Style="{StaticResource LabelStack}">
+                                        <TextBlock Style="{StaticResource Body}" Text="Countdown" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="Time to get ready before recording starts. Esc cancels it." />
+                                    </StackPanel>
+                                    <ComboBox x:Name="CountdownBox" Grid.Column="1" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding CountdownSeconds}" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource LastRow}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding PlaySounds}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Body}" Text="Play sounds" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="A short sound when recording starts and stops. Not included in the video." />
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Privacy" />
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Border Style="{StaticResource Row}">
+                                <TextBlock Style="{StaticResource Caption}"
+                                           Text="Windows decides which desktop apps can use the microphone and camera. If your voice or camera is missing from recordings, check that “Let desktop apps access your microphone” (and camera) is on." />
+                            </Border>
+                            <Border Style="{StaticResource LastRow}">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button Content="Microphone privacy settings" Click="OnMicPrivacy" />
+                                    <Button Content="Camera privacy settings" Margin="8,0,0,0" Click="OnCameraPrivacy" />
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Capture -->
+                <StackPanel x:Name="CapturePage" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Pointer" Margin="2,8,0,8" />
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Border Style="{StaticResource Row}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowCursor}">
+                                    <TextBlock Style="{StaticResource Body}" Text="Show the mouse pointer" />
+                                </CheckBox>
+                            </Border>
+                            <Border Style="{StaticResource LastRow}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding HighlightClicks}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Body}" Text="Highlight clicks" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="Draws a ring in the video where you click: yellow for left, blue for right." />
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Area recording" />
+                    <Border Style="{StaticResource Card}">
+                        <Border Style="{StaticResource LastRow}">
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding RememberArea}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Body}" Text="Remember the last area" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="Start from the area you recorded last time." />
+                                </StackPanel>
+                            </CheckBox>
+                        </Border>
+                    </Border>
+
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="While recording" />
+                    <Border Style="{StaticResource Card}">
+                        <Border Style="{StaticResource LastRow}">
+                            <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowBorder}">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Body}" Text="Blinking border" />
+                                    <TextBlock Style="{StaticResource Caption}" Text="Outlines the screen or area being recorded. It isn't included in the video." />
+                                </StackPanel>
+                            </CheckBox>
+                        </Border>
+                    </Border>
+                </StackPanel>
+
+                <!-- Video -->
+                <StackPanel x:Name="VideoPage" Visibility="Collapsed">
+                    <Border Style="{StaticResource Card}" Margin="0,8,0,4">
+                        <StackPanel>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Style="{StaticResource LabelStack}">
+                                        <TextBlock Style="{StaticResource Body}" Text="Format" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="H.264 plays everywhere. HEVC makes smaller files but some apps and websites can't play it." />
+                                    </StackPanel>
+                                    <ComboBox x:Name="FormatBox" Grid.Column="1" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding Format}" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Style="{StaticResource LabelStack}">
+                                        <TextBlock Style="{StaticResource Body}" Text="Frame rate" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="30 suits most screen recordings. 60 is smoother for games and fast scrolling." />
+                                    </StackPanel>
+                                    <ComboBox x:Name="FrameRateBox" Grid.Column="1" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding FrameRate}" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Style="{StaticResource LabelStack}">
+                                        <TextBlock Style="{StaticResource Body}" Text="Quality" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="High keeps text sharp at a sensible file size." />
+                                    </StackPanel>
+                                    <ComboBox x:Name="QualityBox" Grid.Column="1" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding Quality}" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource LastRow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Style="{StaticResource LabelStack}">
+                                        <TextBlock Style="{StaticResource Body}" Text="Resolution" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="Native records every pixel. 1080p and 720p make smaller files, good for sharing." />
+                                    </StackPanel>
+                                    <ComboBox x:Name="ResolutionBox" Grid.Column="1" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding Resolution}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource Caption}" Margin="4,8,0,0"
+                               Text="Videos are MP4 files with AAC audio, encoded by your graphics hardware when it can." />
+                </StackPanel>
+
+                <!-- Audio -->
+                <StackPanel x:Name="AudioPage" Visibility="Collapsed">
+                    <Border Style="{StaticResource Card}" Margin="0,8,0,4">
+                        <StackPanel>
+                            <Border Style="{StaticResource Row}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding RecordSystemAudio}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Body}" Text="Record system audio" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="Sound from apps and your PC. You can also switch it on or off from the recording bar." />
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding RecordMicrophone}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Body}" Text="Record microphone" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="Your voice. Click the microphone in the recording bar to mute or unmute it at any time." />
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                            <Border Style="{StaticResource LastRow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Style="{StaticResource LabelStack}">
+                                        <TextBlock Style="{StaticResource Body}" Text="Microphone" />
+                                    </StackPanel>
+                                    <ComboBox x:Name="MicrophoneBox" Grid.Column="1" MinWidth="240" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding MicrophoneDevice}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource Caption}" Margin="4,8,0,0"
+                               Text="Speaker sound also reaches the microphone. Wear headphones to keep it out of your voice." />
+                </StackPanel>
+
+                <!-- Camera -->
+                <StackPanel x:Name="CameraPage" Visibility="Collapsed">
+                    <Border Style="{StaticResource Card}" Margin="0,8,0,4">
+                        <StackPanel>
+                            <Border Style="{StaticResource Row}">
+                                <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding ShowCamera}">
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource Body}" Text="Show camera" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="Puts your camera in a corner of full-screen and area recordings." />
+                                    </StackPanel>
+                                </CheckBox>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Body}" Text="Camera" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="CameraBox" Grid.Column="1" MinWidth="240" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding CameraDevice}" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Body}" Text="Corner" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="CornerBox" Grid.Column="1" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding CameraCorner}" />
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource LastRow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource Body}" Text="Size" VerticalAlignment="Center" />
+                                    <ComboBox x:Name="SizeBox" Grid.Column="1" DisplayMemberPath="Label"
+                                              SelectedValuePath="Value" SelectedValue="{Binding CameraSize}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock Style="{StaticResource Caption}" Margin="4,8,0,0"
+                               Text="Window recordings include only that window, so they don't show the camera." />
+                </StackPanel>
+
+                <!-- Output -->
+                <StackPanel x:Name="OutputPage" Visibility="Collapsed">
+                    <Border Style="{StaticResource Card}" Margin="0,8,0,4">
+                        <StackPanel>
+                            <Border Style="{StaticResource Row}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Style="{StaticResource LabelStack}">
+                                        <TextBlock Style="{StaticResource Body}" Text="Save recordings to" />
+                                        <TextBlock x:Name="FolderText" Style="{StaticResource Caption}" TextTrimming="CharacterEllipsis"
+                                                   TextWrapping="NoWrap" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Orientation="Horizontal">
+                                        <Button Content="Change…" Click="OnChangeFolder" />
+                                        <Button Content="Open" Margin="8,0,0,0" Click="OnOpenFolder" />
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource LastRow}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Style="{StaticResource LabelStack}">
+                                        <TextBlock Style="{StaticResource Body}" Text="File name" />
+                                        <TextBlock Style="{StaticResource Caption}" Text="{}{date} and {time} are filled in when you record." />
+                                    </StackPanel>
+                                    <TextBox Grid.Column="1" Width="260" Text="{Binding FileNamePattern}" />
+                                </Grid>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Shortcuts -->
+                <StackPanel x:Name="ShortcutsPage" Visibility="Collapsed">
+                    <TextBlock Style="{StaticResource Caption}" Margin="4,4,0,10"
+                               Text="These work everywhere in Windows, even when Reelmark is in the background." />
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <Border Style="{StaticResource Row}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Key}">
+                                        <TextBlock Text="Ctrl + Shift + 1" FontSize="12" />
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Body}" Text="Record full screen" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Key}">
+                                        <TextBlock Text="Ctrl + Shift + 2" FontSize="12" />
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Body}" Text="Record an area" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource Row}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Key}">
+                                        <TextBlock Text="Ctrl + Shift + 3" FontSize="12" />
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Body}" Text="Record a window" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+                            <Border Style="{StaticResource LastRow}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Right" Style="{StaticResource Key}">
+                                        <TextBlock Text="Ctrl + Shift + 0" FontSize="12" />
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Body}" Text="Stop and save" VerticalAlignment="Center" />
+                                </DockPanel>
+                            </Border>
+                        </StackPanel>
+                    </Border>
+                    <TextBlock x:Name="ShortcutWarning" Style="{StaticResource Caption}" Foreground="#C42B1C"
+                               Margin="4,8,0,0" Visibility="Collapsed" />
+                </StackPanel>
+
+                <!-- About -->
+                <StackPanel x:Name="AboutPage" Visibility="Collapsed">
+                    <Border Style="{StaticResource Card}" Margin="0,8,0,4" Padding="20">
+                        <StackPanel Orientation="Horizontal">
+                            <Image Source="pack://application:,,,/Assets/AppIcon.png" Width="72" Height="72" />
+                            <StackPanel Margin="18,0,0,0" VerticalAlignment="Center">
+                                <TextBlock Text="Reelmark" FontSize="20" FontWeight="SemiBold" Foreground="{StaticResource TextPrimary}" />
+                                <TextBlock x:Name="VersionText" Style="{StaticResource Caption}" Margin="0,2,0,0" />
+                                <TextBlock Style="{StaticResource Caption}" Margin="0,8,0,0"
+                                           Text="A minimal screen recorder. Free and open source under the MIT licence." />
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button Content="GitHub page" Click="OnOpenWebsite" />
+                                    <Button Content="Report a problem" Margin="8,0,0,0" Click="OnReportProblem" />
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Window>

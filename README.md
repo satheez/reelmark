@@ -1,119 +1,200 @@
-# Reelmark
+<p align="center">
+  <img src="assets/AppIcon.png" width="128" height="128" alt="Reelmark icon">
+</p>
 
-A small, native screen recorder for the Mac menu bar. Record the full screen, one window or a part of the screen and save it as MP4 or MOV. Recording only: no uploads, no streaming, no accounts.
+<h1 align="center">Reelmark</h1>
 
-Requires **macOS 26 Tahoe or later** and **Xcode 26 or later** (Swift 6.2) to build.
+<p align="center">
+  A small, free screen recorder for Mac and Windows.<br>
+  Record the whole screen, one window or part of the screen, with your voice and your computer's sound.<br>
+  Recording only: no accounts, no uploads, no watermark.
+</p>
 
-## Build and run
+<p align="center">
+  <a href="https://github.com/satheez/reelmark/releases/latest"><img src="https://img.shields.io/github/v/release/satheez/reelmark?label=download" alt="Latest release"></a>
+  <a href="https://github.com/satheez/reelmark/actions/workflows/ci.yml"><img src="https://github.com/satheez/reelmark/actions/workflows/ci.yml/badge.svg" alt="Build"></a>
+  <img src="https://img.shields.io/badge/macOS-26%2B-black" alt="macOS 26 or later">
+  <img src="https://img.shields.io/badge/Windows-10%20%7C%2011-0067C0" alt="Windows 10 or 11">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-green" alt="MIT licence"></a>
+</p>
 
-```bash
-cd Reelmark
-chmod +x build.sh
-./build.sh --install     # builds, copies to /Applications and opens it
-```
+<p align="center">
+  <img src="docs/images/mac-area.png" width="760" alt="Choosing an area of the screen to record with Reelmark on a Mac">
+</p>
 
-Other options: `./build.sh` (build only, into `build/Reelmark.app`) and `./build.sh --run` (build and open without installing).
+## Why Reelmark
 
-The first time it opens, Reelmark asks for **Screen Recording** permission. After you allow it, macOS may ask you to reopen the app.
+Most screen recorders are either a full studio you have to learn, or a website that wants an account and uploads your videos. Reelmark does one job: press a shortcut, record, and get an ordinary video file on your own computer, ready to drag into Slack, an email or a bug report.
 
-### Keep permissions across rebuilds
+- **Fast to start.** One shortcut records the screen. A 3-second countdown gives you time to get ready.
+- **Stays out of the way.** It lives in the menu bar (Mac) or the system tray (Windows). Its own controls never appear in your videos.
+- **Plain files.** MP4 videos in a folder you choose. No library to import into, nothing locked away.
+- **Private.** Nothing leaves your computer. There's no account, no tracking and no internet connection needed.
 
-macOS ties the Screen Recording and Microphone permissions to the app's signature. Ad-hoc signing makes a new signature on every build, so the permission stops applying, even though the switch in System Settings still looks on.
+## Features
 
-`build.sh` avoids this on its own. The first time it runs, it creates a self-signed certificate called `Reelmark Local` in your login keychain and signs with it from then on. If macOS asks whether `codesign` may use the key, choose **Always Allow**. When the signing identity changes (for example the first build with the new certificate), the script clears the old permission, so macOS asks once more. After that, rebuilds keep it.
+| | Mac | Windows |
+|---|:---:|:---:|
+| Record the full screen, an area, or one window | ✓ | ✓ |
+| System sound and microphone, mixed into one track | ✓ | ✓ |
+| Recording bar with live sound waves; click to mute or unmute the mic or system sound | ✓ | ✓ |
+| Drag the recording bar anywhere; it remembers the place | ✓ | ✓ |
+| Countdown, blinking border around what's recorded | ✓ | ✓ |
+| Camera in a corner of the video | ✓ | ✓ |
+| Show the pointer, highlight clicks | ✓ | ✓ |
+| Preview after recording: open, drag into another app, copy, delete | ✓ | ✓ |
+| Recordings library with thumbnails, search, rename | ✓ | ✓ |
+| 24, 30 or 60 fps; native, 1080p or 720p; H.264 or HEVC | ✓ | ✓ |
+| Global shortcuts | ✓ | ✓ |
+| Warns before the disk fills up, and saves what it has | ✓ | ✓ |
+| Trim without re-encoding | ✓ | |
+| Export a smaller MP4 (1080p or 720p) or a GIF for sharing | ✓ | |
+| Show keystrokes in the video | ✓ | |
+| Hide notifications and desktop icons while recording | ✓ | |
+| Area presets: 16:9, 4:3, 1:1, 9:16, or an exact size in pixels | ✓ | |
+| Camera bubble you can drag around the screen | ✓ | |
 
-The end of the build output says which signature was used:
+### Screenshots
 
-- `Signed as "Reelmark Local": permissions survive rebuilds.` means everything is fine.
-- `Ad-hoc signed` means the certificate couldn't be made or used. Create it by hand: in **Keychain Access**, choose **Certificate Assistant → Create a Certificate…**, name it `Reelmark Local`, Identity Type **Self Signed Root**, Certificate Type **Code Signing**.
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/mac-recording-bar.png" alt="The recording bar on the Mac, with live sound waves"><br><sub>Mac: the recording bar, with live sound waves</sub></td>
+    <td width="50%"><img src="docs/images/mac-preview.png" alt="The preview card after recording on the Mac"><br><sub>Mac: the preview card after recording</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/mac-library.png" alt="The Recordings window on the Mac"><br><sub>Mac: your recordings, grouped by day</sub></td>
+    <td><img src="docs/images/mac-settings.png" alt="Reelmark settings on the Mac"><br><sub>Mac: settings</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/windows-library.png" alt="The Recordings window on Windows"><br><sub>Windows: your recordings</sub></td>
+    <td><img src="docs/images/windows-settings-video.png" alt="Reelmark settings on Windows"><br><sub>Windows: settings</sub></td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/windows-recording-bar.png" alt="The recording bar on Windows"><br><sub>Windows: the recording bar</sub></td>
+    <td><img src="docs/images/windows-preview.png" alt="The preview card after recording on Windows"><br><sub>Windows: the preview card</sub></td>
+  </tr>
+</table>
 
-**If Reelmark still says permission isn't given although the switch is on:**
+## Install
 
-```bash
-tccutil reset ScreenCapture dev.satheez.reelmark
-```
+Download the latest version from the [Releases page](https://github.com/satheez/reelmark/releases/latest). Each release has one file for Mac and one for Windows.
 
-Then open Reelmark, click **Allow**, turn it on in System Settings, and quit and reopen Reelmark.
+Reelmark isn't signed with a paid Apple or Microsoft certificate yet, so both systems show a warning the first time you open it. The steps below get past it. The full source code is here, so you can also build it yourself.
 
-To sign with your own Apple certificate instead (needed for notarized releases), run `SIGN_IDENTITY="Developer ID Application: …" bash build.sh`.
+### On a Mac
 
-To work on it in Xcode, open `Package.swift`. For running the app, use `build.sh` because it adds the Info.plist, icon and signature that macOS needs for permissions.
+Needs **macOS 26 Tahoe or later**. Works on Apple silicon and Intel Macs.
 
-## Using it
+1. Download `Reelmark-<version>-mac.zip` and double-click it to unzip.
+2. Drag **Reelmark** into your **Applications** folder.
+3. Open Reelmark. macOS says it can't check the app for malicious software. Click **Done**.
+4. Open **System Settings → Privacy & Security**, scroll down to the message about Reelmark, and click **Open Anyway**. Confirm with your password or Touch ID.
+5. Reelmark appears in the menu bar at the top of the screen. The first time you record, macOS asks for **Screen Recording** permission: allow it, then quit and reopen Reelmark if asked.
 
-| Action | Default shortcut |
-|---|---|
-| Record full screen (display under the pointer) | ⌃⇧1 |
-| Record area | ⌃⇧2 |
-| Record window | ⌃⇧3 |
-| Stop recording | ⌃⇧0 (or any record shortcut) |
-
-- **Area:** drag to select, drag inside to move, drag the edges or handles to resize. Press Return, double-click or click Record. Press Esc to cancel.
-  - **Aspect ratio and size:** the toolbar's ratio menu locks the area to 16:9, 4:3, 1:1 or 9:16 (remembered for next time), or picks a common size: 1920×1080, 1280×720, 1080×1080 or 1080×1920. You can also type an exact width and height in pixels and press Return. Sizes are the video's size at full resolution; an area too big for the screen is shrunk to fit, keeping its shape.
-  - **Arrow keys** move the area by a point, or by 10 with ⇧.
-- **Window:** pick a window with the macOS window picker.
-- **Quick switches:** the menu bar menu has Microphone, System Audio, Camera and Keystrokes toggles for the next recording.
-- **Camera:** turn it on to show a round video of you in full-screen and area recordings. It appears before the countdown so you can drag it into place; double-click it to change its size. Window recordings don't include it.
-- **While recording:** a small bar at the bottom of the screen shows the time, a live sound wave for the microphone and for system audio, and Stop and Discard buttons. Click the mic or speaker icon to mute or unmute that source at any point; muted parts are recorded as silence. Both can be switched on mid-recording even if they were off at the start (the mic needs microphone access, and while Reelmark has it, macOS shows its orange mic dot during recordings). The mic wave follows your voice: it ignores steady background sound such as a fan or music from the speakers, so it rises when you talk and drops when you stop. The microphone still hears speaker sound; use headphones to keep it out of the recording. Discard asks for a second click so a stray click can't lose a recording. The menu bar icon shows the time as well. Reelmark's own windows never appear in the video.
-- **Afterwards:** a preview appears in the corner. Click it to open the video, drag it into another app, or use Trim, Export, Show in Finder, Copy and Delete. Trim uses the same handles as QuickTime Player and copies the video without re-encoding, so it's quick and loses no quality.
-- **Export for sharing:** the Export button (also in the library's right-click menu) saves a copy next to the original:
-  - **Smaller Copy (1080p or 720p):** an H.264 MP4 that plays everywhere, including Slack, email and browsers.
-  - **GIF:** a looping GIF at 15 fps, up to 720 pixels on the longest side, for clips under a minute (trim longer ones first).
-  The new file then gets its own preview card, ready to drag or copy.
-- **Keystrokes:** turn on Show keystrokes (Settings → Capture, or the menu) to show the keys you press at the bottom of the video, like ⌘C or esc. "Shortcuts only" leaves out normal typing; "All keys" shows everything. Reelmark's own shortcuts and anything typed into password fields never appear. Needs Input Monitoring access, and works in full-screen and area recordings.
-- **Notifications:** banners that pop up while you record are left out of the video (Settings → Capture → Hide notifications, on by default). You still see them on screen.
-- **Recordings library:** choose **Recordings…** in the menu to see every recording, grouped by day, with thumbnails and search. Double-click to open, drag into another app, or right-click to trim, rename, copy, show in Finder or move to the Trash. The menu's **Recent** submenu opens the last five.
-- **Disk space:** Reelmark warns before starting if free space would only last a few minutes, and stops and saves the recording if the disk is about to fill up.
-
-## Settings
-
-| Section | What's there |
-|---|---|
-| General | Launch at login, countdown (off/3s/5s), sounds, permission status (screen, microphone, camera, input monitoring) |
-| Capture | Show pointer, highlight clicks, hide notifications, hide desktop icons, show keystrokes (shortcuts only or all keys), remember last area, border around the recording area |
-| Video | Format (MP4/MOV), frame rate (24/30/60), quality (Standard/High/Max), resolution (Native/1080p/720p), live size estimate. Advanced: codec, manual bitrate |
-| Audio | System audio, microphone, microphone choice, live input level |
-| Camera | Show camera, camera choice, size (Small/Medium/Large), mirror, live preview |
-| Output | Save folder, file name pattern (`{date}`, `{time}`), what happens after recording |
-| Shortcuts | Change or clear the four global shortcuts |
-
-### Defaults and why
-
-- **30 fps.** Right for tutorials and demos. Switch to 60 for scrolling or animation.
-- **Native resolution.** Text stays sharp on Retina displays.
-- **MP4 with H.264.** Plays everywhere. MOV uses HEVC, which makes files about a third smaller.
-- **Quality presets instead of bitrates.** The bitrate is worked out from the resolution and frame rate.
-- **AAC audio, 48 kHz, 192 kbps.** System audio and microphone are mixed into one track so every player hears both.
-- **Crash-safe files.** Video is written in 2-second fragments, so a crash loses at most the last couple of seconds.
-
-## How it works
-
-| File | Role |
-|---|---|
-| `Engine/CaptureEngine.swift` | ScreenCaptureKit stream → AVAssetWriter (H.264/HEVC + AAC), fragmented writing |
-| `Engine/AudioMixer.swift` | Mixes the system audio and mic tracks into one after recording (video is copied, not re-encoded) |
-| `Engine/AudioLevelTap.swift` | Measures live audio levels for the control bar meters |
-| `Capture/RecorderController.swift` | Runs a recording: target selection, countdown, engine, controls, file delivery |
-| `Capture/AreaSelector.swift` | Overlay for drawing, moving and resizing the recording area, with ratio lock and exact sizes |
-| `Capture/ShareExporter.swift` | Smaller MP4 copies and GIFs, with a progress card |
-| `Capture/ControlBar.swift` | Recording control bar and live audio meters |
-| `Capture/Overlays.swift` | Countdown, recording border, preview card |
-| `Capture/CameraBubble.swift` | Camera bubble shown during recording, and the camera preview in Settings |
-| `Capture/TrimWindow.swift` | Trim window and lossless export |
-| `Capture/KeystrokeOverlay.swift` | Keystroke overlay: listen-only event tap, key formatting, on-screen pills |
-| `UI/RecordingsStore.swift` | Watches the save folder; the list of recordings, thumbnails, rename and trash |
-| `UI/LibraryWindow.swift` | The Recordings window |
-| `Support/DiskSpace.swift` | Free-space checks before and during recording |
-| `Settings/` | Preferences model, encoding plan, settings window |
-| `Support/Hotkeys.swift` | Global shortcuts (Carbon `RegisterEventHotKey`, no Accessibility permission needed) |
-
-## Sharing it with others later
-
-To give the app to other people without security warnings, sign it with a **Developer ID Application** certificate (paid Apple Developer Program) and notarize it:
+If step 4 doesn't show **Open Anyway**, you can remove the download warning in Terminal instead:
 
 ```bash
-SIGN_IDENTITY="Developer ID Application: Your Name (TEAMID)" ./build.sh
-ditto -c -k --keepParent build/Reelmark.app Reelmark.zip
-xcrun notarytool submit Reelmark.zip --keychain-profile "notary" --wait
-xcrun stapler staple build/Reelmark.app
+xattr -dr com.apple.quarantine /Applications/Reelmark.app
 ```
+
+After installing a new version, macOS may ask for Screen Recording permission again.
+
+### On Windows
+
+Needs **Windows 10 (version 2004 or later) or Windows 11**, 64-bit. Nothing else to install: Reelmark brings everything it needs.
+
+1. Download `Reelmark-<version>-windows-x64.zip`.
+2. Right-click the zip and choose **Extract All…**. Put the folder somewhere permanent, for example your Documents folder.
+3. Open the **Reelmark** folder and double-click **Reelmark.exe**.
+4. If Windows says "Windows protected your PC", click **More info**, then **Run anyway**.
+5. Reelmark appears in the system tray, near the clock. If you can't see it, click the **^** arrow next to the tray icons. You can drag it onto the taskbar to keep it visible.
+
+To start Reelmark every time you sign in, turn on **Settings → General → Launch at login**. To add it to the Start menu, right-click **Reelmark.exe** and choose **Pin to Start**.
+
+> **Windows N editions** (sold in Europe without media features) need the free [Media Feature Pack](https://support.microsoft.com/topic/media-feature-pack-list-for-windows-n-editions-c1c6fffa-d052-8338-7a79-a4bb980a700a) to record video.
+
+**Windows on Arm:** Reelmark runs through Windows 11's built-in x64 emulation.
+
+### Checking the download
+
+Each release includes `SHA256SUMS.txt` with a checksum for each file. To compare, run `shasum -a 256 Reelmark-*.zip` on a Mac, or `Get-FileHash Reelmark-*.zip` in PowerShell on Windows.
+
+## Getting started
+
+### Recording
+
+| | Mac | Windows |
+|---|---|---|
+| Record the full screen | ⌃⇧1 | Ctrl+Shift+1 |
+| Record an area | ⌃⇧2 | Ctrl+Shift+2 |
+| Record a window | ⌃⇧3 | Ctrl+Shift+3 |
+| Stop and save | ⌃⇧0 (or any record shortcut) | Ctrl+Shift+0 (or any record shortcut) |
+
+You can also click Reelmark's icon in the menu bar or tray and pick what to record. On a Mac you can change the shortcuts in Settings → Shortcuts.
+
+- **Full screen** records the display the pointer is on.
+- **Area:** drag to select part of the screen. Drag inside the selection to move it, or drag its edges and corners to resize it. Arrow keys nudge it. Press **Enter** or click **Record** to start, **Esc** to cancel. Reelmark remembers the last area.
+- **Window:** pick a window (on a Mac, click it; on Windows, choose it from a list). Only that window is recorded, even if something covers it.
+
+A countdown appears first. Press **Esc** or click it to cancel.
+
+### While recording
+
+A small bar shows the time, a live sound wave for the microphone and one for your computer's sound, and two buttons:
+
+- **Click the microphone or speaker** to mute or unmute it at any moment. Muted parts are recorded as silence. The mic wave follows your voice and ignores steady background noise.
+- **Discard** (bin icon) needs a second click, so a stray click can't lose your recording.
+- **Stop** (red button) saves the video.
+
+**Drag the bar** by its empty space to move it out of the way. It reappears in the same place next time. The bar, the countdown and the blinking border never appear in your video.
+
+### After recording
+
+A preview card appears in the corner. Click it to play the video, or drag it straight into Slack, an email or a folder. Its buttons show the file in its folder, copy it (paste it anywhere you'd paste a file) or delete it. On a Mac you can also **trim** the video and **export** a smaller copy or a GIF.
+
+All your videos are in **Recordings…** in the menu, grouped by day, with search. Double-click to open, drag to share, or right-click to rename, copy, show in the folder or delete.
+
+Videos are saved to `Movies/Reelmark` on a Mac and `Videos\Reelmark` on Windows. Change this in **Settings → Output**.
+
+### Microphone and camera access
+
+Both systems ask before an app can use the microphone or camera.
+
+- **Mac:** System Settings → Privacy & Security → Microphone (and Camera, Screen Recording).
+- **Windows:** Settings → Privacy & security → Microphone (and Camera). Make sure **Let desktop apps access your microphone** is on. Reelmark's Settings → General has buttons that open these pages.
+
+Reelmark listens to the microphone only while recording. Windows and macOS show their usual microphone indicator during recordings, even with the mic muted in Reelmark, because muted parts are still recorded (as silence) so you can unmute mid-recording.
+
+### Good to know
+
+- Speaker sound also reaches your microphone. Wear headphones to keep it out of your voice track.
+- 30 fps suits most recordings. Choose 60 fps for games or lots of scrolling.
+- H.264 plays everywhere. HEVC makes smaller files, but some websites and older PCs can't play it.
+- If a recording stops with an error on Windows, updating the graphics driver usually fixes it.
+
+## Building from source
+
+The apps live side by side in this repository:
+
+```
+mac/        Swift and SwiftUI app (ScreenCaptureKit, AVFoundation)
+windows/    C# and WPF app on .NET Framework 4.8 (ScreenRecorderLib, NAudio)
+assets/     App icon
+docs/       Screenshots
+scripts/    Helper scripts, such as taking the Mac screenshots
+```
+
+- **Mac:** needs Xcode 26. Run `cd mac && ./build.sh --install`. See [mac/README.md](mac/README.md).
+- **Windows:** needs the .NET SDK and Visual Studio 2022 (or its Build Tools) with C++. Run `cd windows; .\build.ps1 -Run`. See [windows/README.md](windows/README.md).
+
+Every push is built on GitHub for both systems. Pushing a tag such as `v1.0.0` builds both apps and creates a draft release with the zip files and checksums.
+
+## Help and feedback
+
+Found a bug or have an idea? [Open an issue](https://github.com/satheez/reelmark/issues). Please include your system version and what you were recording. On Windows, any error details are in `%APPDATA%\Reelmark\errors.log`.
+
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To report a security problem privately, see [SECURITY.md](SECURITY.md).
+
+## Licence
+
+Reelmark is free and open source under the [MIT licence](LICENSE). The Windows app uses open source libraries listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

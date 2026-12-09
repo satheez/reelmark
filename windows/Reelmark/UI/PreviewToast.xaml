@@ -1,0 +1,62 @@
+<Window x:Class="Reelmark.UI.PreviewToast"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Reelmark recording saved"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent" ResizeMode="NoResize"
+        ShowInTaskbar="False" Topmost="True" ShowActivated="False" SizeToContent="WidthAndHeight"
+        WindowStartupLocation="Manual" Left="-10000" Top="-10000"
+        FontFamily="{StaticResource UiFont}">
+    <Window.Resources>
+        <Style x:Key="ActionButton" TargetType="Button" BasedOn="{StaticResource ButtonBase}">
+            <Setter Property="Padding" Value="0,7" />
+            <Setter Property="Margin" Value="3,0" />
+        </Style>
+    </Window.Resources>
+
+    <Border x:Name="Card" Margin="14" CornerRadius="14" Background="White" BorderBrush="#1F000000"
+            BorderThickness="1" Padding="12">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="22" ShadowDepth="3" Direction="270" Opacity="0.22" />
+        </Border.Effect>
+        <StackPanel Width="296">
+            <Grid>
+                <!-- Thumbnail: click to open, drag into another app to share -->
+                <Border x:Name="Thumb" Height="166" CornerRadius="9" Background="#1E1E1E" Cursor="Hand"
+                        ToolTip="Click to open, or drag into another app"
+                        MouseLeftButtonDown="OnThumbDown" MouseMove="OnThumbMove" MouseLeftButtonUp="OnThumbUp" />
+                <TextBlock x:Name="FilmIcon" Style="{StaticResource Icon}" Text="&#xE714;" FontSize="28"
+                           Foreground="#66FFFFFF" IsHitTestVisible="False" />
+                <Border x:Name="DurationBadge" CornerRadius="9" Background="#99000000" Padding="7,2"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="8" Visibility="Collapsed"
+                        IsHitTestVisible="False">
+                    <TextBlock x:Name="DurationText" Foreground="White" FontSize="11.5" FontWeight="SemiBold" />
+                </Border>
+                <Button x:Name="CloseButton" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="6"
+                        Width="24" Height="24" Padding="0" Click="OnClose" Visibility="Collapsed"
+                        Background="#99000000" BorderBrush="Transparent" Foreground="White" ToolTip="Close"
+                        Style="{StaticResource ButtonBase}">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8BB;" FontSize="9" />
+                </Button>
+            </Grid>
+
+            <TextBlock x:Name="NameText" Margin="2,10,2,0" FontSize="13" FontWeight="SemiBold"
+                       Foreground="{StaticResource TextPrimary}" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="DetailsText" Margin="2,2,2,0" Style="{StaticResource Caption}" />
+
+            <UniformGrid Columns="4" Margin="-3,12,-3,0">
+                <Button Style="{StaticResource ActionButton}" Click="OnOpen" ToolTip="Open">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" FontSize="14" />
+                </Button>
+                <Button Style="{StaticResource ActionButton}" Click="OnReveal" ToolTip="Show in folder">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE838;" FontSize="14" />
+                </Button>
+                <Button Style="{StaticResource ActionButton}" Click="OnCopy" ToolTip="Copy (paste into Explorer, Slack, email…)">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE8C8;" FontSize="14" />
+                </Button>
+                <Button Style="{StaticResource ActionButton}" Click="OnDelete" ToolTip="Move to Recycle Bin">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="14" Foreground="#C42B1C" />
+                </Button>
+            </UniformGrid>
+        </StackPanel>
+    </Border>
+</Window>

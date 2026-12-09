@@ -4,6 +4,9 @@
 #   ./build.sh            build into ./build/Reelmark.app
 #   ./build.sh --run      build, then open the app
 #   ./build.sh --install  build, copy to /Applications, then open it
+#   ./build.sh --zip      build, then make ../dist/Reelmark-<version>-mac.zip for a release
+#
+# REELMARK_VERSION=1.2.0 sets the version shown in the app (default: the one in Resources/Info.plist).
 #
 # Signing: uses SIGN_IDENTITY if set, otherwise a self-made "Reelmark Local" certificate,
 # which the script creates in your login keychain the first time. This keeps the
@@ -16,15 +19,22 @@ APP_NAME="Reelmark"
 BUILD_DIR="build"
 APP="$BUILD_DIR/$APP_NAME.app"
 
+# REELMARK_UNIVERSAL=1 builds one app for both Apple silicon and Intel Macs (used for releases).
+ARCH_FLAGS=()
+if [[ "${REELMARK_UNIVERSAL:-}" == "1" ]]; then ARCH_FLAGS=(--arch arm64 --arch x86_64); fi
+
 echo "→ Compiling (release)…"
-swift build -c release
-BIN_DIR="$(swift build -c release --show-bin-path)"
+swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"}
+BIN_DIR="$(swift build -c release ${ARCH_FLAGS[@]+"${ARCH_FLAGS[@]}"} --show-bin-path)"
 
 echo "→ Assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN_DIR/$APP_NAME" "$APP/Contents/MacOS/$APP_NAME"
 cp -X Resources/Info.plist "$APP/Contents/Info.plist"   # -X: don't copy download/quarantine attributes
+if [[ -n "${REELMARK_VERSION:-}" ]]; then
+    /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $REELMARK_VERSION" "$APP/Contents/Info.plist"
+fi
 
 echo "→ Making the app icon"
 ICONSET="$BUILD_DIR/AppIcon.iconset"
@@ -175,5 +185,13 @@ case "${1:-}" in
         ditto --noextattr "$APP" "/Applications/$APP_NAME.app"
         open "/Applications/$APP_NAME.app"
         echo "✓ Installed /Applications/$APP_NAME.app"
+        ;;
+    --zip)
+        VERSION="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Contents/Info.plist")"
+        mkdir -p ../dist
+        ZIP="../dist/$APP_NAME-$VERSION-mac.zip"
+        rm -f "$ZIP"
+        ditto -c -k --keepParent "$APP" "$ZIP"
+        echo "✓ Packaged $ZIP"
         ;;
 esac

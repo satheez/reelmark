@@ -22,6 +22,7 @@ final class RecorderController: NSObject, ObservableObject {
     private var startDate: Date?
     private var timer: Timer?
     private var controlBar: NSPanel?
+    private var controlBarMoveObserver: NSObjectProtocol?
     private var border: NSWindow?
     private var targetScreen: NSScreen?
     private let areaSelector = AreaSelector()
@@ -282,17 +283,35 @@ final class RecorderController: NSObject, ObservableObject {
     // MARK: - UI during recording
 
     private func showControlBar(on screen: NSScreen) {
-        // Not draggable, so a click on the mic or speaker never turns into moving the bar.
+        // The window itself isn't "movable by background", so a click on the mic or speaker never turns
+        // into a drag. The bar's empty parts drag it instead (see WindowDragArea).
         let panel = FloatingPanel.make(ControlBarView(recorder: self, meters: meters), movable: false)
         let visible = screen.visibleFrame
-        panel.setFrameOrigin(NSPoint(x: visible.midX - panel.frame.width / 2, y: visible.minY + 20))
+        var origin = NSPoint(x: visible.midX - panel.frame.width / 2, y: visible.minY + 20)
+        // Put it back where it was last dragged to, if that spot is on this screen.
+        if let offset = Prefs.controlBarOffset {
+            let saved = NSRect(origin: NSPoint(x: visible.minX + offset.x, y: visible.minY + offset.y),
+                               size: panel.frame.size)
+            if visible.contains(saved) { origin = saved.origin }
+        }
+        panel.setFrameOrigin(origin)
         panel.orderFrontRegardless()
         controlBar = panel
+        controlBarMoveObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.didMoveNotification, object: panel, queue: .main
+        ) { [weak panel] _ in
+            MainActor.assumeIsolated {
+                guard let panel, let visible = panel.screen?.visibleFrame else { return }
+                Prefs.controlBarOffset = NSPoint(x: panel.frame.minX - visible.minX, y: panel.frame.minY - visible.minY)
+            }
+        }
     }
 
     private func tearDownRecordingUI() {
         timer?.invalidate()
         timer = nil
+        if let controlBarMoveObserver { NotificationCenter.default.removeObserver(controlBarMoveObserver) }
+        controlBarMoveObserver = nil
         controlBar?.orderOut(nil)
         controlBar = nil
         border?.orderOut(nil)

@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 // MARK: - Audio meter model
@@ -105,9 +106,11 @@ struct ControlBarView: View {
             audio
             controls
         }
-        .padding(.leading, 14)
+        .padding(.leading, 10)
         .padding(.trailing, 6)
         .padding(.vertical, 6)
+        // Empty parts of the bar move it; the buttons on top still get their clicks.
+        .background(WindowDragArea())
         .background(.regularMaterial, in: Capsule())
         .overlay(Capsule().strokeBorder(.white.opacity(0.08), lineWidth: 1))
         .environment(\.colorScheme, .dark)
@@ -116,8 +119,14 @@ struct ControlBarView: View {
     }
 
     // Recording dot and elapsed time. Swaps to a prompt while a discard waits for confirmation.
+    // Not clickable, so dragging here moves the bar.
     private var status: some View {
         HStack(spacing: 8) {
+            Image(systemName: "ellipsis")
+                .rotationEffect(.degrees(90))
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(.tertiary)
+                .frame(width: 8)
             Circle()
                 .fill(.red)
                 .frame(width: 9, height: 9)
@@ -135,6 +144,7 @@ struct ControlBarView: View {
             .font(.system(size: 14, weight: .medium, design: .rounded))
             .frame(width: 62, alignment: .leading)
         }
+        .allowsHitTesting(false)
     }
 
     // One chip per audio source, grouped in a recessed pill.
@@ -201,6 +211,25 @@ struct ControlBarView: View {
             return "Stop and save (\(shortcut.display))"
         }
         return "Stop and save"
+    }
+}
+
+// MARK: - Dragging the bar
+
+/// Sits behind the bar's contents. A click that lands here (not on a button) drags the window.
+struct WindowDragArea: NSViewRepresentable {
+    func makeNSView(context: Context) -> DragView {
+        let view = DragView()
+        view.toolTip = "Drag to move"
+        return view
+    }
+    func updateNSView(_ nsView: DragView, context: Context) {}
+
+    final class DragView: NSView {
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) {
+            window?.performDrag(with: event)
+        }
     }
 }
 

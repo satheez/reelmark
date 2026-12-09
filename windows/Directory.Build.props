@@ -1,0 +1,7 @@
+<Project>
+  <!-- ScreenRecorderLib ships one native build per platform and needs a concrete platform,
+       so builds default to x64 instead of AnyCPU. -->
+  <PropertyGroup>
+    <Platform Condition="'$(Platform)' == '' Or '$(Platform)' == 'AnyCPU'">x64</Platform>
+  </PropertyGroup>
+</Project>
