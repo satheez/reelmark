@@ -43,7 +43,9 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 }
 
 struct SettingsView: View {
-    @State private var section: SettingsSection? = .general
+    /// The section shown when Settings opens. The README screenshots start on Video.
+    static var startSection: SettingsSection = .general
+    @State private var section: SettingsSection? = SettingsView.startSection
 
     var body: some View {
         NavigationSplitView {

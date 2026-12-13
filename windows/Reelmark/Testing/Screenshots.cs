@@ -18,13 +18,25 @@ namespace Reelmark.Testing
     {
         const double Scale = 2; // crisp on high-resolution displays
 
+        static string logFile;
+
+        /// <summary>Writes each step to screenshots.log straight away, so a crash still shows how far it got.</summary>
+        static void Log(string line)
+        {
+            try { File.AppendAllText(logFile, line + Environment.NewLine); } catch { }
+        }
+
         public static void Run(Application app, string folder)
         {
             Directory.CreateDirectory(folder);
+            logFile = Path.Combine(folder, "screenshots.log");
+            File.WriteAllText(logFile, "");
+            Log("Starting");
             app.Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() =>
             {
                 try
                 {
+                    Log("Settings window");
                     var settings = SettingsWindow.CreateForScreenshot();
                     foreach (var section in new[] { "General", "Capture", "Video", "Audio", "Camera", "Output", "Shortcuts", "About" })
                     {
@@ -33,6 +45,7 @@ namespace Reelmark.Testing
                     }
                     settings.Close();
 
+                    Log("Recording bar");
                     var bar = new ControlBarWindow();
                     bar.SetSources(SourceState.Live, SourceState.Live);
                     bar.SetTime("1:24");
@@ -40,20 +53,22 @@ namespace Reelmark.Testing
                     Save(bar, Path.Combine(folder, "windows-recording-bar.png"), cornerRadius: 10);
                     bar.Close();
 
+                    Log("Recordings window");
                     var library = LibraryWindow.CreateDemo(SampleRecordings());
                     Save(library, Path.Combine(folder, "windows-library.png"), cornerRadius: 8);
                     library.Close();
 
+                    Log("Preview card");
                     var toast = PreviewToast.CreateDemo("Reelmark 2026-12-09 at 15.04.12", SampleThumbnail(0), "0:42", 18_400_000);
                     Save(toast, Path.Combine(folder, "windows-preview.png"), cornerRadius: 0);
                     toast.Close();
 
-                    File.WriteAllText(Path.Combine(folder, "screenshots.log"), "PASS\n");
+                    Log("PASS");
                     app.Shutdown(0);
                 }
                 catch (Exception e)
                 {
-                    File.WriteAllText(Path.Combine(folder, "screenshots.log"), "FAIL: " + e);
+                    Log("FAIL: " + e);
                     app.Shutdown(1);
                 }
             }));
@@ -98,6 +113,7 @@ namespace Reelmark.Testing
             var encoder = new PngBitmapEncoder();
             encoder.Frames.Add(BitmapFrame.Create(bitmap));
             using (var stream = File.Create(path)) encoder.Save(stream);
+            Log("Saved " + Path.GetFileName(path));
         }
 
         /// <summary>Runs queued layout, binding and render work.</summary>

@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/mac-area.png" width="760" alt="Choosing an area of the screen to record with Reelmark on a Mac">
+  <img src="docs/images/mac-library.png" width="760" alt="Reelmark's Recordings window on a Mac">
 </p>
 
 ## Why Reelmark
@@ -62,12 +62,8 @@ Most screen recorders are either a full studio you have to learn, or a website t
     <td width="50%"><img src="docs/images/mac-preview.png" alt="The preview card after recording on the Mac"><br><sub>Mac: the preview card after recording</sub></td>
   </tr>
   <tr>
-    <td><img src="docs/images/mac-library.png" alt="The Recordings window on the Mac"><br><sub>Mac: your recordings, grouped by day</sub></td>
     <td><img src="docs/images/mac-settings.png" alt="Reelmark settings on the Mac"><br><sub>Mac: settings</sub></td>
-  </tr>
-  <tr>
-    <td><img src="docs/images/windows-library.png" alt="The Recordings window on Windows"><br><sub>Windows: your recordings</sub></td>
-    <td><img src="docs/images/windows-settings-video.png" alt="Reelmark settings on Windows"><br><sub>Windows: settings</sub></td>
+    <td><img src="docs/images/windows-library.png" alt="The Recordings window on Windows"><br><sub>Windows: your recordings, grouped by day</sub></td>
   </tr>
   <tr>
     <td><img src="docs/images/windows-recording-bar.png" alt="The recording bar on Windows"><br><sub>Windows: the recording bar</sub></td>
@@ -181,7 +177,7 @@ mac/        Swift and SwiftUI app (ScreenCaptureKit, AVFoundation)
 windows/    C# and WPF app on .NET Framework 4.8 (ScreenRecorderLib, NAudio)
 assets/     App icon
 docs/       Screenshots
-scripts/    Helper scripts, such as taking the Mac screenshots
+scripts/    Helper scripts (sample videos for the screenshots)
 ```
 
 - **Mac:** needs Xcode 26. Run `cd mac && ./build.sh --install`. See [mac/README.md](mac/README.md).

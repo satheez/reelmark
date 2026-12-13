@@ -39,6 +39,31 @@ jobs:
           path: dist/*.zip
           retention-days: 14
 
+      # README pictures: Reelmark shows its windows with sample videos and saves a PNG of each.
+      - name: Render screenshots
+        continue-on-error: true
+        timeout-minutes: 15
+        run: |
+          brew install --quiet ffmpeg
+          SAMPLES="$RUNNER_TEMP/sample-recordings"
+          SHOTS="$RUNNER_TEMP/mac-screenshots"
+          bash scripts/make-sample-recordings.sh "$SAMPLES"
+          REELMARK_SCREENSHOTS="$SHOTS" REELMARK_SCREENSHOT_MODE=1 \
+            mac/build/Reelmark.app/Contents/MacOS/Reelmark -saveFolder "$SAMPLES" &
+          pid=$!
+          for _ in $(seq 1 120); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+          kill "$pid" 2>/dev/null || true
+          cat "$SHOTS/screenshots.log" || true
+          ls -l "$SHOTS"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reelmark-mac-screenshots
+          path: ${{ runner.temp }}/mac-screenshots
+          retention-days: 14
+          if-no-files-found: ignore
+
   windows:
     name: Windows app
     runs-on: windows-latest

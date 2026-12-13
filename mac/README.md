@@ -31,6 +31,7 @@ Environment variables:
 | `REELMARK_VERSION` | Sets the version shown in the app and used in the zip name |
 | `REELMARK_UNIVERSAL=1` | Builds one app for both Apple silicon and Intel Macs (used for releases) |
 | `REELMARK_SCREENSHOT_MODE=1` | At run time, lets Reelmark's own floating windows (control bar, preview) show up in screenshots, for the README images |
+| `REELMARK_SCREENSHOTS=<folder>` | At run time, takes the README screenshots into that folder and quits (see below) |
 
 To work on it in Xcode, open `Package.swift`. Run the app with `build.sh` though, because it adds the Info.plist, icon and signature that macOS needs for permissions.
 
@@ -85,7 +86,7 @@ Then open Reelmark, click **Allow**, turn it on in System Settings, and quit and
 
 ## README screenshots
 
-`bash scripts/mac-screenshots.sh` (from the repository root) builds and installs Reelmark, restarts it in screenshot mode and walks you through each picture for the main README, saving them in `docs/images`. The Windows pictures come from the GitHub build (see [windows/README.md](../windows/README.md)).
+The GitHub build makes the Mac pictures for the README. It creates a few sample videos (`scripts/make-sample-recordings.sh`, needs ffmpeg), then starts Reelmark with `REELMARK_SCREENSHOTS=<folder>`, `REELMARK_SCREENSHOT_MODE=1` and `-saveFolder <sample folder>`. Reelmark then shows its Settings, Recordings window, recording bar and preview card one by one, saves each as a PNG and quits (see `Support/ScreenshotTour.swift`). Download the `reelmark-mac-screenshots` artifact and copy the PNG files into `docs/images`.
 
 ## Signed and notarized builds
 

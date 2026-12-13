@@ -26,6 +26,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var shortcutObserver: NSObjectProtocol?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Screenshot mode for the README (see ScreenshotTour): no shortcuts, no welcome window.
+        if let folder = ScreenshotTour.folder {
+            Task { @MainActor in await ScreenshotTour.run(into: folder) }
+            return
+        }
         HotkeyManager.shared.onAction = { RecorderController.shared.handle($0) }
         HotkeyManager.shared.registerAll()
         RecordingsStore.shared.start()

@@ -13,6 +13,9 @@ final class RecorderController: NSObject, ObservableObject {
     @Published private(set) var state: State = .idle
     @Published private(set) var elapsedText = "0:00"
 
+    /// Only for the README screenshots: shows a time on the recording bar without recording.
+    func showDemoTime(_ text: String) { elapsedText = text }
+
     var isRecording: Bool { state == .recording }
 
     /// Live audio levels shown in the control bar.

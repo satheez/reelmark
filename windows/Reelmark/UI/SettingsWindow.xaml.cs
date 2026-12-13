@@ -97,8 +97,15 @@ namespace Reelmark.UI
             current.Activate();
         }
 
+        /// <summary>Screenshots use made-up device names instead of asking the system.</summary>
+        static bool sampleDevices;
+
         /// <summary>For screenshots.</summary>
-        internal static SettingsWindow CreateForScreenshot() => new SettingsWindow();
+        internal static SettingsWindow CreateForScreenshot()
+        {
+            sampleDevices = true;
+            return new SettingsWindow();
+        }
 
         internal void SelectSection(string section)
         {
@@ -109,6 +116,7 @@ namespace Reelmark.UI
         static List<Option> Microphones()
         {
             var list = new List<Option> { new Option("System default", "") };
+            if (sampleDevices) return list;
             try
             {
                 list.AddRange(Recorder.GetSystemAudioCaptureDevices().Select(d => new Option(d.FriendlyName, d.DeviceName)));
@@ -120,6 +128,7 @@ namespace Reelmark.UI
         static List<Option> Cameras()
         {
             var list = new List<Option> { new Option("First available", "") };
+            if (sampleDevices) return list;
             try
             {
                 list.AddRange(Recorder.GetSystemVideoCaptureDevices().Select(c => new Option(c.FriendlyName, c.DeviceName)));
