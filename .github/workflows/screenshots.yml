@@ -1,0 +1,53 @@
+name: Update screenshots
+
+# Run by hand after a successful build: copies the README pictures that the build rendered
+# (Mac and Windows) into docs/images and commits them.
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "Build run to take the pictures from (leave empty for the latest successful build of main)"
+        required: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Find the build
+        id: run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.inputs.run_id }}
+        run: |
+          if [ -z "$RUN_ID" ]; then
+            RUN_ID=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --status success \
+                     --limit 1 --json databaseId --jq '.[0].databaseId')
+          fi
+          echo "Using build run $RUN_ID"
+          echo "id=$RUN_ID" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: reelmark-*-screenshots
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ github.token }}
+          path: pictures
+
+      - name: Commit the pictures
+        run: |
+          mkdir -p docs/images
+          find pictures -name '*.png' -exec cp {} docs/images/ \;
+          ls -l docs/images
+          git add docs/images
+          if git diff --cached --quiet; then echo "The pictures haven't changed."; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update README screenshots"
+          git push

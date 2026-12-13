@@ -2,7 +2,7 @@
 
 All notable changes to Reelmark. Versions follow [semantic versioning](https://semver.org).
 
-## 1.0.0 – unreleased
+## 1.0.0 – 2026-12-13
 
 The first public release, for Mac and Windows.
 

@@ -45,7 +45,7 @@ jobs:
         timeout-minutes: 15
         run: |
           brew install --quiet ffmpeg
-          SAMPLES="$RUNNER_TEMP/sample-recordings"
+          SAMPLES="$HOME/Movies/Reelmark"   # shows as ~/Movies/Reelmark, like a real install
           SHOTS="$RUNNER_TEMP/mac-screenshots"
           bash scripts/make-sample-recordings.sh "$SAMPLES"
           REELMARK_SCREENSHOTS="$SHOTS" REELMARK_SCREENSHOT_MODE=1 \

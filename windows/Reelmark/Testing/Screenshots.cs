@@ -88,7 +88,11 @@ namespace Reelmark.Testing
             window.UpdateLayout();
             Settle();
 
-            var content = (FrameworkElement)window.Content;
+            // Transparent windows (the preview card) are drawn whole, with their margin and shadow;
+            // others as their content, clipped to rounded corners below.
+            var content = window.AllowsTransparency
+                ? (FrameworkElement)VisualTreeHelper.GetChild(window, 0)
+                : (FrameworkElement)window.Content;
             var size = new Size(Math.Ceiling(content.ActualWidth), Math.Ceiling(content.ActualHeight));
             var bounds = new Rect(size);
             var visual = new DrawingVisual();
