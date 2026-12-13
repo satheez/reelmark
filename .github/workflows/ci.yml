@@ -83,8 +83,13 @@ jobs:
           if ($p.ExitCode -ne 0) { throw "Screenshots failed with exit code $($p.ExitCode)" }
           Get-ChildItem $dir -Filter *.png | Format-Table Name, Length
 
-      # Hosted runners have no real display or GPU, so screen capture may not work there.
-      # The self-test still shows whether the capture library loads and starts.
+      # Hosted runners have no sound card; this adds a virtual one so the test recording includes system audio.
+      - name: Add a virtual sound device
+        continue-on-error: true
+        uses: LABSN/sound-ci-helpers@v1
+
+      # Hosted runners have no real GPU, so screen capture may still fail there.
+      # The self-test shows whether the capture library loads, starts and writes a video.
       - name: Record a 3-second test video
         shell: pwsh
         continue-on-error: true

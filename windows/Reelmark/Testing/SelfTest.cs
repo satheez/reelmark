@@ -32,9 +32,8 @@ namespace Reelmark.Testing
             {
                 Write($"Windows {Environment.OSVersion.Version}, .NET Framework {Environment.Version}, 64-bit: {Environment.Is64BitProcess}");
                 Write("Displays: " + string.Join(", ", Recorder.GetDisplays().Select(d => d.DeviceName)));
-                Write($"Audio outputs: {Recorder.GetSystemAudioLoopbackDevices().Count}, " +
-                      $"microphones: {Recorder.GetSystemAudioCaptureDevices().Count}, " +
-                      $"cameras: {Recorder.GetSystemVideoCaptureDevices().Count}");
+                Write($"Sound outputs: {AudioDevices.Count(NAudio.CoreAudioApi.DataFlow.Render)}, " +
+                      $"microphones: {AudioDevices.Count(NAudio.CoreAudioApi.DataFlow.Capture)}");
 
                 var screen = Forms.Screen.PrimaryScreen;
                 var path = Path.Combine(folder, "self-test.mp4");

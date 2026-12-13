@@ -116,7 +116,7 @@ namespace Reelmark.UI
         static List<Option> Microphones()
         {
             var list = new List<Option> { new Option("System default", "") };
-            if (sampleDevices) return list;
+            if (sampleDevices || !AudioDevices.HasMicrophone()) return list;
             try
             {
                 list.AddRange(Recorder.GetSystemAudioCaptureDevices().Select(d => new Option(d.FriendlyName, d.DeviceName)));

@@ -251,8 +251,7 @@ namespace Reelmark.Core
 
         static bool HasMicrophone()
         {
-            try { return Recorder.GetSystemAudioCaptureDevices().Count > 0; }
-            catch { return false; }
+            return AudioDevices.HasMicrophone();
         }
 
         void ShowBar(Forms.Screen screen)

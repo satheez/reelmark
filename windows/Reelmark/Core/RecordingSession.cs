@@ -185,7 +185,7 @@ namespace Reelmark.Core
                 sources.Add(systemAudio);
             }
 
-            if (includeMicrophone)
+            if (includeMicrophone && AudioDevices.HasMicrophone())
             {
                 var deviceName = settings.MicrophoneDevice;
                 var exists = !string.IsNullOrEmpty(deviceName) &&
@@ -209,8 +209,7 @@ namespace Reelmark.Core
 
         static bool HasSoundOutput()
         {
-            try { return Recorder.GetSystemAudioLoopbackDevices().Count > 0; }
-            catch { return false; }
+            return AudioDevices.HasOutput();
         }
 
         static List<RecordingOverlayBase> CreateOverlays(RecordingTarget target, AppSettings settings)
