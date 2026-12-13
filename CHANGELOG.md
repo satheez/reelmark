@@ -2,6 +2,14 @@
 
 All notable changes to Reelmark. Versions follow [semantic versioning](https://semver.org).
 
+## 1.0.1 – 2026-12-13
+
+### Windows
+
+- Fixed: Reelmark could close without a message when starting a recording, or when opening Settings, on a PC with no sound output or no microphone (for example a virtual machine). It now records without sound in that case.
+
+The Mac app is unchanged from 1.0.0.
+
 ## 1.0.0 – 2026-12-13
 
 The first public release, for Mac and Windows.
