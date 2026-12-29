@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  Website: <a href="https://satheez.dev/apps/reelmark/">https://satheez.dev/apps/reelmark/</a>
+</p>
+
+<p align="center">
   <a href="https://github.com/satheez/reelmark/releases/latest"><img src="https://img.shields.io/github/v/release/satheez/reelmark?label=download" alt="Latest release"></a>
   <a href="https://github.com/satheez/reelmark/actions/workflows/ci.yml"><img src="https://github.com/satheez/reelmark/actions/workflows/ci.yml/badge.svg" alt="Build"></a>
   <img src="https://img.shields.io/badge/macOS-26%2B-black" alt="macOS 26 or later">
